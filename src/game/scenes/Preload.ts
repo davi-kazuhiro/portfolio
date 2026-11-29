@@ -34,10 +34,7 @@ export class Preload extends Phaser.Scene {
 
     this.load.tilemapTiledJSON(ASSETS.roomMap.key, ASSETS.roomMap.url)
     // Sprites gerados: PNG + JSON Hash do Aseprite (pivot e meta.quartoPixel no JSON).
-    for (const [key, base] of Object.entries(ROOM_SPRITES)) {
-      this.load.aseprite(key, `${base}.png`, `${base}.json`)
-    }
-    for (const [key, base] of Object.entries(ENTRANCE_SPRITES)) {
+    for (const [key, base] of Object.entries({ ...ROOM_SPRITES, ...ENTRANCE_SPRITES })) {
       this.load.aseprite(key, `${base}.png`, `${base}.json`)
     }
     // SFX (pequenos). A música fica de fora: só é baixada quando o som é ligado.

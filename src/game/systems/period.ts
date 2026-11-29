@@ -35,3 +35,8 @@ export function periodAt(date: Date): Period {
 export function parsePeriod(value: string | null | undefined): Period | null {
   return value === 'day' || value === 'dusk' || value === 'night' ? value : null
 }
+
+// Período forçado pela URL da página (só em dev; em produção, sempre null).
+export function devPeriod(): Period | null {
+  return import.meta.env.DEV ? parsePeriod(new URLSearchParams(window.location.search).get('period')) : null
+}

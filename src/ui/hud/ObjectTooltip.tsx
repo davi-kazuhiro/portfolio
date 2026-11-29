@@ -26,7 +26,7 @@ export function ObjectTooltip() {
       ref={ref}
       className={`tooltip${anchored ? ' tooltip--anchored' : ''}`}
       aria-hidden="true"
-      style={anchored ? (pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }) : undefined}
+      style={anchored ? (pos ?? { visibility: 'hidden' }) : undefined}
     >
       {text}
     </div>

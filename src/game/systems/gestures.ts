@@ -32,18 +32,21 @@ export function zoomRange(base: number, k = 1): { min: number; max: number } {
   return { min, max: clampZoom(min + Math.round(cssToGame(ZOOM_STEPS_ABOVE, k)), top) }
 }
 
+// Degrau inteiro mais próximo de `zoom`, dentro da faixa do visitante.
+export function nearestStep(zoom: number, base: number, k = 1): number {
+  const { min, max } = zoomRange(base, k)
+  return Math.max(min, Math.min(max, Math.round(zoom)))
+}
+
 // Próximo degrau (`delta` = +1 aproxima, −1 afasta), sempre inteiro e dentro da faixa.
 export function stepZoom(current: number, delta: number, base: number, k = 1): number {
-  const { min, max } = zoomRange(base, k)
-  return Math.max(min, Math.min(max, Math.round(current) + Math.sign(delta)))
+  return nearestStep(Math.round(current) + Math.sign(delta), base, k)
 }
 
 // Degrau da pinça: escala o zoom do início do gesto pela razão entre as distâncias dos dedos e
 // arredonda para o inteiro mais próximo dentro da faixa (ex.: zoom 1, dedos 1,5× mais afastados → 2).
 export function pinchZoom(startZoom: number, startDist: number, dist: number, base: number, k = 1): number {
-  const { min, max } = zoomRange(base, k)
-  if (startDist <= 0 || dist <= 0) return Math.max(min, Math.min(max, Math.round(startZoom)))
-  return Math.max(min, Math.min(max, Math.round((startZoom * dist) / startDist)))
+  return nearestStep(startDist <= 0 || dist <= 0 ? startZoom : (startZoom * dist) / startDist, base, k)
 }
 
 // Centro que mantém o ponto do mundo sob `anchor` (px de tela) no mesmo lugar ao ir de `fromZoom`

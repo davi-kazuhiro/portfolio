@@ -1,11 +1,9 @@
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getContent } from '@/content'
-import { useViewportSize } from '@/ui/closeup/hooks'
-import { HUD_BAND, pickCloseupLayout } from '@/ui/closeup/layout'
+import { ATLASES } from '@/ui/closeup/atlases'
 import { phoneGeometry } from '@/ui/closeup/phoneAtlas'
-import { useNightAtOpen } from '@/ui/closeup/useNightAtOpen'
-import { usePhoneAtlas } from '@/ui/closeup/usePhoneAtlas'
+import { useCloseupScene } from '@/ui/closeup/useCloseupScene'
+import { PanelLoading } from './chrome'
 import { toLocale } from './locale'
 import { contactLinks, resumeLinks, type ContactProfile } from './phone/contact'
 import type { PhoneModel } from './phone/model'
@@ -19,24 +17,9 @@ import type { PanelProps } from './types'
 export function PhonePanel({ titleId, onClose }: PanelProps) {
   const { t, i18n } = useTranslation()
   const profile = getContent(toLocale(i18n.language)).profile as ContactProfile
+  const { loading, atlas, night, dusk, layout } = useCloseupScene(ATLASES.phone, phoneGeometry)
 
-  const atlasState = usePhoneAtlas()
-  const atlas = atlasState.status === 'ready' ? atlasState.atlas : null
-  const vp = useViewportSize()
-  const { night, dusk } = useNightAtOpen()
-
-  const geometry = useMemo(() => (atlas ? phoneGeometry(atlas) : null), [atlas])
-  const layout = geometry ? pickCloseupLayout(vp.w, vp.h, geometry, HUD_BAND) : null
-  const sceneMode = layout !== null && layout.mode === 'cover'
-
-  if (atlasState.status === 'loading') {
-    return (
-      <div className="panel shelf-loading" role="status">
-        <h2 id={titleId}>{t('phone.title')}</h2>
-        <p>{t('panel.loading')}</p>
-      </div>
-    )
-  }
+  if (loading) return <PanelLoading titleId={titleId} title={t('phone.title')} />
 
   const model: PhoneModel = {
     atlas,
@@ -48,5 +31,5 @@ export function PhonePanel({ titleId, onClose }: PanelProps) {
     titleId,
     onClose,
   }
-  return sceneMode && layout && atlas ? <PhoneScene model={model} atlas={atlas} layout={layout} /> : <PhoneText model={model} />
+  return layout && atlas ? <PhoneScene model={model} atlas={atlas} layout={layout} /> : <PhoneText model={model} />
 }

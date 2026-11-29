@@ -83,7 +83,6 @@ function place(view: number, art: number, ilStart: number, ilLen: number, cStart
   return clamp(p, lo - cStart, view - cEnd)
 }
 
-
 /** `r` expandido por `b` de cada lado. */
 export function expandRect(r: Rect, b: Sides): Rect {
   return { x: r.x - b.left, y: r.y - b.top, w: r.w + b.left + b.right, h: r.h + b.top + b.bottom }
@@ -163,10 +162,13 @@ export function unionRect(...rs: Rect[]): Rect {
 }
 
 /**
- * Tamanho da fonte do painel dentro da tela (px CSS), em degraus pela escala da arte:
+ * Tamanho da fonte do texto sobre a ilustração (px CSS), em degraus pela escala da arte:
  * 1 px da ilustração = `scale` px CSS, e a fonte acompanha (4 px de arte por letra), sem
  * descer de 14 px (o menor texto do painel, a 0,85em, fica ≥ 12 px).
  */
+export const sceneFontSize = (scale: number) => Math.max(14, scale * 4)
+
+/** Fonte do painel dentro da tela do monitor: a da ilustração, ou 16 px no modo `fallback`. */
 export function screenFontSize(layout: CloseupLayout): number {
-  return layout.mode === 'fallback' ? 16 : Math.max(14, layout.scale * 4)
+  return layout.mode === 'fallback' ? 16 : sceneFontSize(layout.scale)
 }

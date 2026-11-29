@@ -43,6 +43,8 @@
   /* Anel de foco em dois tons dos botões (.pixel-btn, X do computador). */
   --focus-light: var(--ink);
   --focus-dark: var(--border);
+  /* Bisel dos botões e caixas em pixel art (.pixel-btn, X do computador, tutorial). */
+  --bevel: inset -3px -3px 0 #1f1830, inset 3px 3px 0 #3d3058;
   /* A VT323 tem x-height 0,4 em: `font-size-adjust: 0.5` a desenha 1,25× maior que o font-size
      declarado (a largura média da antiga Pixelify Sans, para a qual os tamanhos foram medidos). Assim todos os tamanhos em
      JS/CSS (scene/screenFontSize, `em`, mínimos de 12 px → 15 px) seguem valendo, e com base 20 px
@@ -68,7 +70,7 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   color: var(--ink);
   background: var(--panel);
   border: 3px solid var(--border);
-  box-shadow: inset -3px -3px 0 #1f1830, inset 3px 3px 0 #3d3058;
+  box-shadow: var(--bevel);
   padding: 6px 12px;
   cursor: pointer;
 }
@@ -80,7 +82,7 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .pixel-btn:focus-visible {
   color: var(--accent);
   outline: 3px solid var(--focus-light); outline-offset: 0;
-  box-shadow: inset -3px -3px 0 #1f1830, inset 3px 3px 0 #3d3058, 0 0 0 6px var(--focus-dark);
+  box-shadow: var(--bevel), 0 0 0 6px var(--focus-dark);
 }
 
 /* Botão só com ícone (PixelIcon.tsx) e dica em pixel art: aparece no hover do mouse e no foco
@@ -118,10 +120,9 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   background: var(--panel); border: 3px solid var(--border); padding: 6px 12px;
   pointer-events: none;
 }
-/* Dica "Entrar" na porta: mesmo visual do tooltip, presa à maçaneta (left/top do DoorHint). */
-.door-hint { bottom: auto; transform: translate(-50%, -100%); white-space: nowrap; z-index: 15; }
-/* Dica do objeto com âncora (object-hover com posição): acima do objeto, como a da porta. */
-.tooltip--anchored { bottom: auto; transform: translate(-50%, -100%); white-space: nowrap; z-index: 15; }
+/* Dica presa a um ponto do canvas (left/top de useAnchorPosition), logo acima dele: "Entrar" na
+   maçaneta da porta (DoorHint) e o nome do objeto em hover (object-hover com âncora). */
+.door-hint, .tooltip--anchored { bottom: auto; transform: translate(-50%, -100%); white-space: nowrap; z-index: 15; }
 
 /* Título da visão de perto (A2, PanelHost.tsx): centralizado no topo, na faixa do HUD, sem fundo;
    texto creme com contorno de 2 px na cor da borda (8 direções, sem desfoque), legível sobre
@@ -145,7 +146,7 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 25;
   width: min(640px, calc(100% - 32px)); padding: 20px 20px 14px;
   background: var(--panel); border: 3px solid var(--border);
-  box-shadow: inset -3px -3px 0 #1f1830, inset 3px 3px 0 #3d3058, 0 0 0 3px var(--accent);
+  box-shadow: var(--bevel), 0 0 0 3px var(--accent);
 }
 .tutorial__speaker {
   position: absolute; top: 0; left: 16px; transform: translateY(-60%); margin: 0;
@@ -212,6 +213,8 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   overflow: auto;
 }
 .panel h2 { margin-top: 0; color: var(--accent); }
+/* Painel provisório (GenericPanel): título à esquerda, X à direita. */
+.generic-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 
 /* Abaixo de 768px o painel ocupa a tela toda. */
 @media (max-width: 767px) {
@@ -247,21 +250,10 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   padding: 4px 4px 4px 12px;
 }
 .retro-window__title { margin: 0; flex: 1; font-size: 1.1em; font-weight: 700; }
-.retro-window__close {
-  font: inherit; font-weight: 700;
-  min-width: 32px; min-height: 32px;
-  color: var(--ink); background: var(--panel);
-  border: 3px solid var(--border);
-  box-shadow: inset -3px -3px 0 #1f1830, inset 3px 3px 0 #3d3058;
-  cursor: pointer;
-}
-.retro-window__close:hover { color: var(--accent); outline: 3px solid var(--border); outline-offset: 0; }
-/* Mesmo anel em dois tons do .pixel-btn: vale na barra accent e na barra teal-2 da tela do monitor. */
-.retro-window__close:focus-visible {
-  color: var(--accent);
-  outline: 3px solid var(--focus-light); outline-offset: 0;
-  box-shadow: inset -3px -3px 0 #1f1830, inset 3px 3px 0 #3d3058, 0 0 0 6px var(--focus-dark);
-}
+/* X da janela: um .pixel-btn quadrado (o anel de foco em dois tons vale na barra accent e na barra
+   teal-2 da tela do monitor); no hover, contorno escuro, se o anel de foco não estiver aceso. */
+.retro-window__close { font-weight: 700; min-width: 32px; min-height: 32px; padding: 0; }
+.retro-window__close:hover:not(:focus-visible) { outline: 3px solid var(--border); outline-offset: 0; }
 .retro-window__address {
   margin: 8px 8px 0; padding: 4px 8px;
   background: var(--border); color: var(--cyan);
@@ -329,7 +321,8 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   image-rendering: pixelated;
   user-select: none; pointer-events: none;
 }
-.closeup__bleed, .scene-bleed {
+/* Sangria sintética (bleed.ts), camadas da arte (SceneSprite) e anel de clicável (CueRing). */
+.closeup__bleed, .scene-bleed, .scene-sprite, .interact-cue {
   position: absolute; background-repeat: no-repeat;
   image-rendering: pixelated; pointer-events: none;
 }
@@ -385,42 +378,48 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 @keyframes closeup-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes closeup-steam { to { transform: translateX(var(--steam-shift)); } }
 
-/* ---------- Prateleira (BookshelfPanel, specs.md §4) ---------- */
+/* ---------- Painéis-cena (prateleira, caderno, celular, quadros, headset e controle) ---------- */
 /* Diálogo em tela cheia; o painel desenha a cena. `--px` = 1 px da arte em px CSS. */
 .closeup--scene { outline: none; }
 .closeup--scene > .panel { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
-.shelf { position: absolute; inset: 0; }
+/* X no canto da janela, fora da arte (SceneHeader, chrome.tsx). */
 .shelf__close { position: absolute; top: 16px; left: 16px; z-index: 3; }
-.shelf__view { position: absolute; color: var(--outline); line-height: 1.2; }
-.scene-sprite {
-  position: absolute; background-repeat: no-repeat;
-  image-rendering: pixelated; pointer-events: none;
-}
 .scene-sprite--lifted { z-index: 1; }
 /* Anel branco dos clicáveis nas visões de perto (CueRing): pisca no mesmo ritmo do anel do quarto
    (Room.ts, CUE_*); em hover/foco fica aceso. Com reduced motion, parado. */
-.interact-cue {
-  position: absolute; background-repeat: no-repeat;
-  image-rendering: pixelated; pointer-events: none; opacity: 0.8;
-}
+.interact-cue { opacity: 0.8; }
 .interact-cue--hot { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .interact-cue:not(.interact-cue--hot) { animation: interact-cue 2s ease-in-out infinite; }
 }
 @keyframes interact-cue { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
-.shelf__items { list-style: none; margin: 0; padding: 0; }
-.shelf__hit, .shelf__corner, .shelf__arrow {
-  position: absolute; z-index: 2; padding: 0; margin: 0;
+/* Botões transparentes sobre a arte: o desenho e o anel aceso vêm do atlas. */
+.shelf__hit, .shelf__corner, .shelf__arrow, .journal__tab, .journal__corner, .frames__hit, .phone__hit {
+  position: absolute; padding: 0; margin: 0;
   background: transparent; border: 0; cursor: pointer;
 }
-.shelf__hit--lifted { transform: translateY(calc(var(--px) * -4)); }
-.shelf__corner[aria-disabled='true'] { cursor: default; }
-/* Foco em dois tons: visível sobre a parede de dia e de noite e sobre o papel. */
+.shelf__corner[aria-disabled='true'], .journal__corner[aria-disabled='true'], .frames__hit[aria-disabled='true'] { cursor: default; }
+/* Foco em dois tons: visível sobre a parede de dia e de noite, sobre o papel e na tela do celular. */
 .shelf__hit:focus-visible, .shelf__corner:focus-visible, .shelf__arrow:focus-visible,
-.shelf__group:focus-visible, .toc__row:focus-visible {
+.shelf__group:focus-visible, .toc__row:focus-visible,
+.journal__tab:focus-visible, .journal__corner:focus-visible, .journal__spread:focus-visible, .journal__page:focus-visible,
+.frames__content:focus-visible, .frames__pdf:focus-visible, .frames__hit:focus-visible,
+.phone__cv--disabled:focus-visible {
   outline: 2px solid var(--border); outline-offset: 0;
   box-shadow: 0 0 0 4px var(--ink);
 }
+/* Frames do atlas desenhados no meio do texto (ícones, capa, avatar), em escala inteira. */
+.shelf-icon, .shelf-frame, .phone__pin, .phone-text__sprite, .journal-head__icon, .journal-list__check {
+  display: inline-block; flex-shrink: 0;
+  background-repeat: no-repeat; image-rendering: pixelated;
+}
+
+/* ---------- Prateleira (BookshelfPanel, specs.md §4) ---------- */
+.shelf { position: absolute; inset: 0; }
+.shelf__view { position: absolute; color: var(--outline); line-height: 1.2; }
+.shelf__items { list-style: none; margin: 0; padding: 0; }
+.shelf__hit, .shelf__corner, .shelf__arrow { z-index: 2; }
+.shelf__hit--lifted { transform: translateY(calc(var(--px) * -4)); }
 .shelf__group { position: absolute; z-index: 2; outline: none; }
 .shelf-hobby { position: absolute; z-index: 2; }
 /* Objeto selecionado (hobby ampliado) flutuando: sobe e desce suave (ease-in-out, vai e volta);
@@ -497,10 +496,6 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .toc__row:hover { background: var(--cream-2); }
 .toc__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.shelf-icon, .shelf-frame {
-  display: inline-block; flex-shrink: 0;
-  background-repeat: no-repeat; image-rendering: pixelated;
-}
 .shelf-icon--missing { background: var(--cream-1); border: 2px solid var(--graphite-2); }
 
 .shelf-tools__head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--px) * 4); }
@@ -545,7 +540,9 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   padding: 4px 10px; background: var(--cream-2); border: 3px solid var(--outline);
 }
 .shelf-text__tab[aria-pressed='true'] { background: var(--red-1); color: var(--cream-3); }
-.shelf-text__tab:focus-visible, .shelf-text__section:focus-visible {
+/* Aba selecionada de um tablist (caderno, quadros). */
+.shelf-text__tab[aria-selected='true'] { background: var(--outline); color: var(--cream-3); }
+.shelf-text__tab:focus-visible, .shelf-text__section:focus-visible, .phone-text__link:focus-visible {
   outline: 3px solid var(--blue-0); outline-offset: 2px;
 }
 .shelf-text__body { flex: 1; min-height: 0; overflow: auto; padding: 8px 16px 16px; }
@@ -563,10 +560,7 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .journal { position: absolute; inset: 0; }
 .journal__view { position: absolute; line-height: var(--line); color: var(--ink-body, #1f4a5c); }
 .journal__tabs { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
-.journal__tab, .journal__corner {
-  position: absolute; padding: 0; margin: 0; pointer-events: auto;
-  background: transparent; border: 0; cursor: pointer;
-}
+.journal__tab, .journal__corner { pointer-events: auto; }
 .journal__corner { z-index: 3; }
 /* Nome da aba (specs.md §5, tabs.label): uma linha, centrado, sem vazar durante o font-display. */
 .journal__tab { font: inherit; }
@@ -575,13 +569,7 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   white-space: nowrap; overflow: hidden; line-height: 1;
   color: var(--ink-tab, #2f2c3a); pointer-events: none;
 }
-.journal__corner[aria-disabled='true'] { cursor: default; }
 .journal__spread { position: absolute; z-index: 2; outline: none; }
-.journal__tab:focus-visible, .journal__corner:focus-visible, .journal__spread:focus-visible,
-.journal__page:focus-visible {
-  outline: 2px solid var(--border); outline-offset: 0;
-  box-shadow: 0 0 0 4px var(--ink);
-}
 .journal__page { position: absolute; overflow: hidden; }
 /* Rolagem discreta só se o texto passar das 17 linhas (não acontece com o conteúdo atual a 3×). */
 .journal__page--right {
@@ -610,10 +598,7 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 /* Ícone em x+0 (7×7, na caixa da linha) e texto em x+10, com recuo nas linhas seguintes. */
 .journal-head__meta { position: relative; padding-left: var(--text-x, 20px); overflow-wrap: anywhere; }
 .journal-head__meta--gap { margin-top: var(--line) !important; }
-.journal-head__icon {
-  position: absolute; left: 0; top: calc((var(--line) - var(--px, 2px) * 7) / 2 - var(--px, 2px));
-  background-repeat: no-repeat; image-rendering: pixelated;
-}
+.journal-head__icon { position: absolute; left: 0; top: calc((var(--line) - var(--px, 2px) * 7) / 2 - var(--px, 2px)); }
 .journal-head__empty { margin: 0; color: var(--graphite-2); }
 /* Página "Formação": um lado por formação; no modo texto, uma depois da outra. */
 .journal-edu p { margin: 0; overflow-wrap: anywhere; }
@@ -626,21 +611,15 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 /* Na cena, sem linha vazia entre itens: a caixinha marca o começo de cada um e tudo cabe nas 17
    linhas da pauta (Bradesco, 4 itens: 15 linhas a 3×). */
 .journal__view .journal-list__item + .journal-list__item { margin-top: 0; }
-.journal-list__check {
-  position: absolute; left: 0; top: var(--check-top, 0);
-  background-repeat: no-repeat; image-rendering: pixelated;
-}
+.journal-list__check { position: absolute; left: 0; top: var(--check-top, 0); }
 .journal-glyph--missing { background: var(--cream-1); }
 
 /* Modo texto: o papel da prateleira, com a pauta só no ritmo (linhas de 1.6em). */
 .journal-text { --line: 1.6em; --px: 2px; --text-x: 22px; --check-top: 0.3em; }
 .journal-text .shelf-text__body { line-height: var(--line); color: var(--ink-body, #1f4a5c); }
 .journal-text__panel { gap: var(--line); }
-.journal-text__panel:focus-visible { outline: 3px solid var(--blue-0); outline-offset: 2px; }
 .journal-text .journal-head__icon { top: calc((var(--line) - 14px) / 2); }
 .journal-text__tab { display: inline-flex; align-items: center; gap: 6px; }
-.journal-text__tab[aria-selected='true'] { background: var(--outline); color: var(--cream-3); }
-.journal-text__tab:focus-visible { outline: 3px solid var(--blue-0); outline-offset: 2px; }
 .journal-text__swatch { width: 10px; height: 10px; background: var(--tab, var(--cream-1)); border: 2px solid var(--outline); }
 
 /* ---------- Celular (PhonePanel, specs/6-cama-celular.md) ---------- */
@@ -649,27 +628,22 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .phone__view { position: absolute; color: var(--ink-body); }
 .phone__view p, .phone__view ul { margin: 0; padding: 0; list-style: none; }
 .phone__name, .phone__roles, .phone__city, .phone__label, .phone__cv-label, .phone__note, .phone__avatar,
-.phone__hit, .phone__cv-text { position: absolute; }
+.phone__cv-text { position: absolute; }
 .phone__name, .phone__roles li, .phone__city, .phone__label, .phone__cv-label, .phone__note {
   text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .phone__name { font-size: 1.15em; font-weight: 700; color: var(--ink-name); }
 .phone__city { display: flex; align-items: center; justify-content: center; gap: calc(var(--px) * 2); }
-.phone__pin { flex-shrink: 0; background-repeat: no-repeat; image-rendering: pixelated; }
 .phone__label, .phone__cv-label, .phone__note { font-size: max(12px, 0.85em); }
 .phone__label { color: var(--ink-label); }
 .phone__cv-label { color: var(--ink-cv-label); font-weight: 700; }
 .phone__note { color: var(--ink-label); }
-.phone__hit {
-  z-index: 2; display: block; padding: 0; margin: 0; font: inherit;
-  background: transparent; border: 0; cursor: pointer; outline: none;
-}
+/* Foco: os botões ativos acendem o anel branco; o desativado não tem anel, então ganha o contorno
+   de foco das cenas. */
+.phone__hit { z-index: 2; display: block; font: inherit; outline: none; }
 .phone__cv-text { text-align: center; font-weight: 700; color: var(--ink-cv); }
 .phone__cv--disabled { cursor: default; }
 .phone__cv--disabled .phone__cv-text { color: var(--ink-cv-disabled); }
-/* Foco: os botões ativos trocam para o frame /hover (anel dourado); o desativado não tem hover,
-   então ganha um contorno. */
-.phone__cv--disabled:focus-visible { outline: 2px solid var(--border); box-shadow: 0 0 0 4px var(--ink); }
 
 /* Modo texto. */
 .phone-text { color: var(--outline); }
@@ -679,7 +653,6 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .phone-text__card { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: #1f4a5c; }
 .phone-text__name { font-size: 1.2em; font-weight: 700; color: var(--outline); }
 .phone-text__city { display: flex; align-items: center; gap: 6px; }
-.phone-text__sprite { display: inline-block; flex-shrink: 0; background-repeat: no-repeat; image-rendering: pixelated; }
 .phone-text__links { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 .phone-text__link {
   display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 10px;
@@ -687,7 +660,6 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   background: var(--cream-2); border: 3px solid var(--outline);
 }
 .phone-text__link:hover { background: var(--cream-1); }
-.phone-text__link:focus-visible { outline: 3px solid var(--blue-0); outline-offset: 2px; }
 .phone-text__resume { display: flex; flex-direction: column; gap: 8px; }
 .phone-text__resume h3 { font-size: 1em; }
 .phone-text__cvs { display: flex; gap: 8px; }
@@ -704,8 +676,6 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .frames__view { position: absolute; color: var(--ink-body, #1f4a5c); line-height: 1.25; }
 .frames__content { position: absolute; z-index: 2; outline: none; }
 .frames__pdf, .frames__counter, .frames__hit { position: absolute; z-index: 2; }
-.frames__hit { padding: 0; margin: 0; background: transparent; border: 0; cursor: pointer; }
-.frames__hit[aria-disabled='true'] { cursor: default; }
 .frames__pdf {
   display: flex; align-items: center; justify-content: center; box-sizing: border-box;
   font-size: calc(var(--px) * 6.5); line-height: 1; text-decoration: none; white-space: nowrap;
@@ -736,10 +706,6 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   display: flex; align-items: flex-end; justify-content: center; white-space: nowrap; text-overflow: ellipsis;
   font-size: calc(var(--px) * 7); line-height: 1; color: var(--ink-title, #2f2c3a);
 }
-.frames__content:focus-visible, .frames__pdf:focus-visible, .frames__hit:focus-visible {
-  outline: 2px solid var(--border); outline-offset: 0;
-  box-shadow: 0 0 0 4px var(--ink);
-}
 /* Modo texto: título até 2 linhas (a cena usa .cert__*). */
 .award { display: flex; flex-direction: column; gap: 0.25em; min-width: 0; height: 100%; }
 .award p, .award h3 { margin: 0; overflow-wrap: anywhere; }
@@ -753,8 +719,6 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 
 /* Modo texto. */
 .frames-text .shelf-text__body { color: var(--ink-body, #1f4a5c); line-height: 1.4; }
-.frames-text__tab[aria-selected='true'] { background: var(--outline); color: var(--cream-3); }
-.frames-text__tab:focus-visible { outline: 3px solid var(--blue-0); outline-offset: 2px; }
 .frames-text__pdf { align-self: center; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
 /* Certificado no modo texto: mesma ideia do papel da cena (faixa na cor do tema, fita, texto centrado). */
 .frames-text__panel { --cert: var(--teal-2); --cert-dark: var(--teal-1); }
@@ -810,33 +774,27 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .desk-item-text__sub { color: var(--red-1); }
 .desk-item-text__details { margin: 8px 0 0; padding-left: 1.2em; }
 
-/* Escondido visualmente, lido por leitor de tela (diferente do .sr-only do menu, que aparece com foco). */
-.visually-hidden {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
-}
-
-/* Visível só para leitores de tela, e aparece quando recebe foco pelo teclado. */
-.sr-only {
+/* Escondido visualmente, lido por leitor de tela. `.sr-only` (menu de objetos) é igual, mas aparece
+   quando recebe foco pelo teclado. */
+.visually-hidden, .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 /* :focus-visible (não :focus-within): o foco devolvido ao menu depois de fechar com clique/toque
    (PanelHost, `focusVisible: false`) não abre o menu para quem usa mouse. `data-focus-quiet` é a
    rede de segurança para navegadores que ignoram a opção (focusReturn.ts). */
-.pixel-btn[data-focus-quiet]:focus-visible { color: var(--ink); outline: none; box-shadow: inset -3px -3px 0 #1f1830, inset 3px 3px 0 #3d3058; }
+.pixel-btn[data-focus-quiet]:focus-visible { color: var(--ink); outline: none; box-shadow: var(--bevel); }
 .sr-only:has(:focus-visible:not([data-focus-quiet])) {
   width: auto; height: auto; clip: auto; top: 16px; left: 16px;
   background: var(--panel); border: 3px solid var(--border); padding: 8px;
 }
-.sr-only ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sr-only ul, .objects-menu--open ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .objects-menu:has(:focus-visible:not([data-focus-quiet])) { z-index: 5; max-width: calc(100% - 32px); }
 .objects-menu .pixel-btn { width: 100%; text-align: left; }
 
 /* Botão "Objetos" (A1): canto superior esquerdo, espelhando o HUD. Aberto, o menu vira um
    painel logo abaixo dele (mesmo visual do menu revelado pelo teclado). */
-.objects-menu-toggle { position: absolute; top: 16px; left: 16px; z-index: 20; }
-.objects-menu-toggle { padding: 8px 10px 9px; line-height: 0; }
+.objects-menu-toggle { position: absolute; top: 16px; left: 16px; z-index: 20; padding: 8px 10px 9px; line-height: 0; }
 /* Três barras de 18×3 px com 3 px de vão (box-shadow), cor do texto do botão (muda no hover/foco). */
 .hamburger {
   display: inline-block; width: 18px; height: 3px; margin: 0 0 12px; vertical-align: top;
@@ -849,7 +807,6 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
   max-height: calc(100% - 80px); overflow: auto;
   background: var(--panel); border: 3px solid var(--border); padding: 8px;
 }
-.objects-menu--open ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 /* Celular: o topo já tem idioma, período e som; o botão desce para o canto inferior esquerdo
    (alcance do polegar) e o menu abre para cima. */
 @media (max-width: 767px) {

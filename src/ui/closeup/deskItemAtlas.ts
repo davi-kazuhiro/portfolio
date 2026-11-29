@@ -2,11 +2,10 @@
 // `closeup-headset.{png,json}` e `closeup-controller.{png,json}`, o mesmo palco nos dois. Frames
 // recortados com a posição na ilustração em `spriteSourceSize`; composição e rects em
 // `meta.quartoPixel`. Tudo aqui é puro e testável.
-import { isObj, num, obj, parseAtlasBase, pickPeriod, R, str, toDrawable, toSize, type CueFlags, type Drawable, type SpriteAtlas } from './atlas'
-import { unionRect, type CloseupGeometry, type Rect, type Sides } from './layout'
-import { toRect, toSides } from './sheet'
-
-export type DeskArrowDir = 'prev' | 'next'
+import { layerList, backgroundFrame, parseSceneAtlas, pickPeriod, sceneGeometry, type CueFlags, type Drawable, type SceneAtlas } from './atlas'
+import { num, obj, R, str, strList, toRect } from './json'
+import { unionRect, type CloseupGeometry, type Rect } from './layout'
+import { DIRS, type Dir } from './nav'
 
 export interface DeskArrow extends Drawable {
   /** Botão do DOM (`arrows.*.rect`); o desenho fica em `frameRect` (o `rect` do Drawable). */
@@ -20,13 +19,7 @@ export interface FloatSpec {
   phaseMs: number
 }
 
-export interface DeskItemAtlas extends SpriteAtlas {
-  size: { w: number; h: number }
-  crop: Rect
-  minScale: number
-  bleed: Sides
-  background: Drawable
-  backgroundBleed: Drawable | null
+export interface DeskItemAtlas extends SceneAtlas {
   stage: {
     /** Frente do palco (onde o item flutua). */
     front: Rect
@@ -39,7 +32,7 @@ export interface DeskItemAtlas extends SpriteAtlas {
   }
   /** Objeto 3D (headset/controle), camada própria que flutua; não interativo. Null em atlas antigos (objeto no fundo). */
   object: (Drawable & { float: FloatSpec }) | null
-  arrows: Record<DeskArrowDir, DeskArrow>
+  arrows: Record<Dir, DeskArrow>
   items: {
     /** Ordem dos ids no atlas (o painel segue a ordem do conteúdo). */
     order: string[]
@@ -76,9 +69,8 @@ function toFloat(v: unknown, d: FloatSpec): FloatSpec {
  * @param jsonUrl caminho do `.json`, para resolver `meta.image`
  */
 export function parseDeskItemAtlas(json: unknown, jsonUrl: string): DeskItemAtlas {
-  const { image, sheet, frames, qp } = parseAtlasBase(json, jsonUrl)
   const S = DESK_ITEM_SPEC
-  const size = toSize(qp.size, S.size)
+  const { qp, ...scene } = parseSceneAtlas(json, jsonUrl, S)
   const stage = obj(qp.stage)
   const caption = obj(stage.caption)
   const arrows = obj(qp.arrows)
@@ -86,32 +78,24 @@ export function parseDeskItemAtlas(json: unknown, jsonUrl: string): DeskItemAtla
   const object = obj(qp.object)
   const objectFrame = obj(object.frame)
 
-  const arrow = (dir: DeskArrowDir): DeskArrow => {
+  const arrow = (dir: Dir): DeskArrow => {
     const v = obj(arrows[dir])
+    const day = str(v.day, `arrow/${dir}`)
     return {
       hit: toRect(v.rect, S.arrows[dir].rect),
       rect: toRect(v.frameRect, S.arrows[dir].frameRect),
-      day: str(v.day, `arrow/${dir}`),
-      night: str(v.night, str(v.day, `arrow/${dir}`)),
-      dusk: str(v.dusk, str(v.day, `arrow/${dir}`)),
+      day,
+      night: str(v.night, day),
+      dusk: str(v.dusk, day),
     }
   }
 
-  const lines = Array.isArray(caption.lines) ? caption.lines.filter((l): l is string => typeof l === 'string') : []
-  const order = Array.isArray(items.order) ? items.order.filter((l): l is string => typeof l === 'string') : []
+  const lines = strList(caption.lines)
   const rects: Record<string, Rect> = {}
   for (const [id, r] of Object.entries(obj(items.rects))) rects[id] = toRect(r, S.front)
 
   return {
-    image,
-    sheet,
-    frames,
-    size,
-    crop: toRect(obj(qp.crops).full, R(0, 0, size.w, size.h)),
-    minScale: num(qp.minScale, S.minScale),
-    bleed: toSides(qp.bleed),
-    background: toDrawable(qp.background) ?? { rect: R(0, 0, size.w, size.h), day: 'bg/day', night: 'bg/night' },
-    backgroundBleed: isObj(qp.background) ? toDrawable(qp.background.bleed) : null,
+    ...scene,
     stage: {
       front: toRect(stage.front, S.front),
       float: toFloat(stage.float, S.float),
@@ -121,24 +105,19 @@ export function parseDeskItemAtlas(json: unknown, jsonUrl: string): DeskItemAtla
     object:
       typeof objectFrame.day === 'string'
         ? {
-            rect: toRect(object.rect, R(0, 0, size.w, size.h)),
+            rect: toRect(object.rect, R(0, 0, scene.size.w, scene.size.h)),
             day: objectFrame.day,
             night: str(objectFrame.night, objectFrame.day),
             float: toFloat(object.float, S.objectFloat),
           }
         : null,
     arrows: { prev: arrow('prev'), next: arrow('next') },
-    items: { order, frame: str(items.frame, S.itemFrame), rects },
+    items: { order: strList(items.order), frame: str(items.frame, S.itemFrame), rects },
   }
 }
 
 /** Nome do frame do item `id` (`item/<id>`). */
 export const itemFrame = (atlas: DeskItemAtlas, id: string) => atlas.items.frame.replace('<id>', id)
-
-// ---------- Navegação ----------
-
-/** Próximo índice, dando a volta nas pontas (a lista é um carrossel). */
-export const cycleIndex = (current: number, dir: 1 | -1, total: number) => (total > 0 ? (current + dir + total) % total : 0)
 
 // ---------- Composição ----------
 
@@ -161,7 +140,7 @@ export interface DeskComposeOptions {
   /** Quantidade de itens (setas só com mais de um). */
   count: number
   /** Seta em hover/foco. */
-  hotArrow?: DeskArrowDir | null
+  hotArrow?: Dir | null
 }
 
 /**
@@ -170,24 +149,15 @@ export interface DeskComposeOptions {
  * aberto, sempre nas cores de dia, num wrapper que flutua. Frames ausentes do atlas são pulados.
  */
 export function composeDeskItem(atlas: DeskItemAtlas, { open, night, dusk = false, count, hotArrow = null }: DeskComposeOptions): DeskLayer[] {
-  const layers: DeskLayer[] = []
-  const push = (l: DeskLayer) => {
-    if (atlas.frames[l.frame]) layers.push(l)
-  }
-  const pick = (d: Drawable) => pickPeriod(d, night, dusk)
-  const bgBleed = atlas.backgroundBleed && atlas.frames[pick(atlas.backgroundBleed)] ? atlas.backgroundBleed : null
-  push({ key: 'bg', role: 'background', frame: pick(bgBleed ?? atlas.background) })
+  const { layers, push } = layerList<DeskLayer>(atlas)
+  push({ key: 'bg', role: 'background', frame: backgroundFrame(atlas, night, dusk) })
   if (atlas.object) {
-    const frame = atlas.frames[pick(atlas.object)] ? pick(atlas.object) : atlas.object.day
-    push({ key: 'object', role: 'object', frame, float: atlas.object.float })
+    const frame = pickPeriod(atlas.object, night, dusk)
+    push({ key: 'object', role: 'object', frame: atlas.frames[frame] ? frame : atlas.object.day, float: atlas.object.float })
   }
   if (count > 1) {
-    for (const dir of ['prev', 'next'] as const) {
-      const a = atlas.arrows[dir]
-      // Setas sempre no frame claro de dia: no escuro elas sumiam (pedido do Davi, 2026-11-25).
-      const frame = a.day
-      push({ key: `arrow:${dir}`, role: 'arrow', frame, cue: true, hot: hotArrow === dir || undefined })
-    }
+    // Setas sempre no frame claro de dia: no escuro elas sumiam (pedido do Davi, 2026-11-25).
+    for (const dir of DIRS) push({ key: `arrow:${dir}`, role: 'arrow', frame: atlas.arrows[dir].day, cue: true, hot: hotArrow === dir || undefined })
   }
   if (open) push({ key: `item:${open}`, role: 'item', frame: itemFrame(atlas, open), float: atlas.stage.float })
   return layers
@@ -195,26 +165,13 @@ export function composeDeskItem(atlas: DeskItemAtlas, { open, night, dusk = fals
 
 // ---------- Geometria da visão de perto (regra "cover", layout.ts) ----------
 
-/** Sangria sintética máxima (px de arte), igual à dos quadros. */
-export const DESK_MAX_BLEED = 48
-
 /** Área que precisa ficar inteira visível: palco, itens, legenda e setas. O objeto 3D pode cortar. */
 export function deskItemContentRect(atlas: DeskItemAtlas): Rect {
   const rects: Rect[] = [atlas.stage.front, atlas.stage.caption]
-  for (const dir of ['prev', 'next'] as const) rects.push(atlas.arrows[dir].rect, atlas.arrows[dir].hit)
+  for (const dir of DIRS) rects.push(atlas.arrows[dir].rect, atlas.arrows[dir].hit)
   rects.push(...Object.values(atlas.items.rects))
   return unionRect(...rects)
 }
 
 /** Geometria para `pickCloseupLayout`. */
-export function deskItemGeometry(atlas: DeskItemAtlas): CloseupGeometry {
-  return {
-    size: atlas.size,
-    contentRect: deskItemContentRect(atlas),
-    crops: { full: atlas.crop },
-    minContent: { w: 0, h: 0 },
-    minScale: atlas.minScale,
-    bleed: atlas.bleed,
-    maxBleed: DESK_MAX_BLEED,
-  }
-}
+export const deskItemGeometry = (atlas: DeskItemAtlas): CloseupGeometry => sceneGeometry(atlas, deskItemContentRect(atlas))

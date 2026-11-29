@@ -1,16 +1,14 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { canStep, composeFrames, thumbCount, type ArrowDir, type FramesAtlas } from '@/ui/closeup/framesAtlas'
-import type { CloseupLayout } from '@/ui/closeup/layout'
 import { CuedSprite } from '@/ui/closeup/CueRing'
-import { place } from '@/ui/closeup/spriteStyle'
-import { useSwipe } from '@/ui/closeup/useSwipe'
-import { sceneFontSize } from '../bookshelf/skills'
+import { composeFrames, thumbCount, type FramesAtlas } from '@/ui/closeup/framesAtlas'
+import { onArrowKeys, useHot, useSwipe } from '@/ui/closeup/interaction'
+import type { CloseupLayout } from '@/ui/closeup/layout'
+import { canStep, DIRS, dirStep, type Dir } from '@/ui/closeup/nav'
+import { place, sceneViewStyle } from '@/ui/closeup/spriteStyle'
+import { SceneHeader } from '../chrome'
 import { CertificateText, PdfLink } from './AwardDetail'
 import type { FramesModel } from './model'
-import { IconButton } from '@/ui/hud/PixelIcon'
-
-type CssVars = CSSProperties & Record<`--${string}`, string>
 
 const HEADING_ID = 'frames-award-title'
 
@@ -19,17 +17,15 @@ const HEADING_ID = 'frames-award-title'
 // Ordem de Tab: Fechar → certificado → Abrir PDF → setas → miniaturas.
 export function FramesScene({ model, atlas, layout }: { model: FramesModel; atlas: FramesAtlas; layout: CloseupLayout }) {
   const { t } = useTranslation()
-  const [hoverThumb, setHoverThumb] = useState<number | null>(null)
-  const [focusThumb, setFocusThumb] = useState<number | null>(null)
-  const [hoverArrow, setHoverArrow] = useState<ArrowDir | null>(null)
-  const [focusArrow, setFocusArrow] = useState<ArrowDir | null>(null)
+  const thumbsHot = useHot<number>()
+  const arrowsHot = useHot<Dir>()
   const certRef = useRef<HTMLDivElement>(null)
 
   const { awards, open } = model
   const total = awards.length
   const cur = awards[open]
   const s = layout.scale
-  const origin = { x: layout.crop.x, y: layout.crop.y }
+  const origin = layout.crop
   const nThumbs = thumbCount(atlas, total)
 
   const layers = composeFrames(atlas, {
@@ -37,8 +33,8 @@ export function FramesScene({ model, atlas, layout }: { model: FramesModel; atla
     open,
     night: model.night,
     dusk: model.dusk,
-    hotThumb: hoverThumb ?? focusThumb,
-    hotArrow: hoverArrow ?? focusArrow,
+    hotThumb: thumbsHot.hot,
+    hotArrow: arrowsHot.hot,
   })
 
   // Foco inicial na área do certificado.
@@ -47,37 +43,18 @@ export function FramesScene({ model, atlas, layout }: { model: FramesModel; atla
   }, [])
 
   const swipe = useSwipe(model.step)
-
-  const viewStyle: CssVars = {
-    ...place(layout.crop, s, origin),
-    left: layout.view.x,
-    top: layout.view.y,
-    fontSize: sceneFontSize(s),
-    '--px': `${s}px`,
+  const viewStyle = sceneViewStyle(layout, {
     '--ink-title': atlas.textInk.title,
     '--ink-body': atlas.textInk.body,
     '--ink-counter': atlas.textInk.counter,
     '--ink-kicker': atlas.textInk.kicker,
-  }
+  })
   const paper = atlas.paper.rect
-  const paperOrigin = { x: paper.x, y: paper.y }
-
-  const onCertKey = (e: KeyboardEvent) => {
-    if (e.target !== e.currentTarget) return
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault()
-      model.step(e.key === 'ArrowLeft' ? -1 : 1)
-    }
-  }
   const position = t('frames.awardOf', { current: open + 1, total: Math.max(total, 1) })
 
   return (
     <div className="frames">
-      {/* Título visível da visão de perto (A2): sem fundo, no topo, centralizado. */}
-      <h2 id={model.titleId} className="closeup-title">
-        {t('titles.frames')}
-      </h2>
-      <IconButton icon="close" className="shelf__close" onClick={model.onClose} label={t('hud.close')} tip={t('hud.closeTip')} tipAlign="left" />
+      <SceneHeader model={model} title={t('titles.frames')} />
       <div className="frames__view" style={viewStyle} {...swipe}>
         {layers.map((l) => (
           <CuedSprite
@@ -102,12 +79,12 @@ export function FramesScene({ model, atlas, layout }: { model: FramesModel; atla
           tabIndex={0}
           className="frames__content"
           style={place(paper, s, origin)}
-          onKeyDown={onCertKey}
+          onKeyDown={onArrowKeys(model.step, true)}
         >
           {cur ? (
-            <CertificateText award={cur} headingId={HEADING_ID} atlas={atlas} s={s} origin={paperOrigin} />
+            <CertificateText award={cur} headingId={HEADING_ID} atlas={atlas} s={s} origin={paper} />
           ) : (
-            <p className="cert__desc award__empty" style={place(atlas.text.title, s, paperOrigin)}>
+            <p className="cert__desc award__empty" style={place(atlas.text.title, s, paper)}>
               {t('frames.empty')}
             </p>
           )}
@@ -122,24 +99,18 @@ export function FramesScene({ model, atlas, layout }: { model: FramesModel; atla
         )}
 
         {total > 1 &&
-          (['prev', 'next'] as const).map((dir) => {
-            const enabled = canStep(open, dir, total)
-            return (
-              <button
-                key={dir}
-                type="button"
-                className="frames__hit frames__arrow"
-                style={place(atlas.arrows[dir].rect, s, origin)}
-                aria-label={dir === 'prev' ? t('frames.prev') : t('frames.next')}
-                aria-disabled={!enabled}
-                onClick={() => model.step(dir === 'prev' ? -1 : 1)}
-                onMouseEnter={() => setHoverArrow(dir)}
-                onMouseLeave={() => setHoverArrow((a) => (a === dir ? null : a))}
-                onFocus={() => setFocusArrow(dir)}
-                onBlur={() => setFocusArrow((a) => (a === dir ? null : a))}
-              />
-            )
-          })}
+          DIRS.map((dir) => (
+            <button
+              key={dir}
+              type="button"
+              className="frames__hit frames__arrow"
+              style={place(atlas.arrows[dir].rect, s, origin)}
+              aria-label={dir === 'prev' ? t('frames.prev') : t('frames.next')}
+              aria-disabled={!canStep(open, dir, total)}
+              onClick={() => model.step(dirStep(dir))}
+              {...arrowsHot.bind(dir)}
+            />
+          ))}
 
         {nThumbs > 0 && (
           <div role="group" aria-label={t('frames.thumbsLabel')} className="frames__thumbs">
@@ -152,10 +123,7 @@ export function FramesScene({ model, atlas, layout }: { model: FramesModel; atla
                 aria-label={a.title}
                 aria-current={j === open ? 'true' : undefined}
                 onClick={() => model.goTo(j)}
-                onMouseEnter={() => setHoverThumb(j)}
-                onMouseLeave={() => setHoverThumb((h) => (h === j ? null : h))}
-                onFocus={() => setFocusThumb(j)}
-                onBlur={() => setFocusThumb((f) => (f === j ? null : f))}
+                {...thumbsHot.bind(j)}
               />
             ))}
           </div>

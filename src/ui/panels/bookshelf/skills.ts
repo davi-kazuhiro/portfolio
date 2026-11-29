@@ -95,17 +95,3 @@ export const languagePageOf = (index: number) => index + 1
 
 export const spreadCount = (pages: number) => Math.max(1, Math.ceil(pages / 2))
 export const spreadOf = (page: number) => Math.floor(page / 2)
-
-/** Limita `n` a `[0, total - 1]`. */
-export const clampIndex = (n: number, total: number) => Math.min(Math.max(n, 0), Math.max(total - 1, 0))
-
-/** Próximo item do ciclo (com volta). Item fora do ciclo começa do primeiro. */
-export function cycleStep<T>(cycle: readonly T[], current: T, dir: 1 | -1): T {
-  const i = cycle.indexOf(current)
-  if (cycle.length === 0) return current
-  if (i < 0) return cycle[0]
-  return cycle[(i + dir + cycle.length) % cycle.length]
-}
-
-/** Tamanho da fonte do texto sobre a ilustração (px CSS): 4 px de arte por letra, mínimo 14. */
-export const sceneFontSize = (scale: number) => Math.max(14, scale * 4)

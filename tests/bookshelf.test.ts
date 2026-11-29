@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getContent } from '@/content'
+import { SCENE_MAX_BLEED } from '@/ui/closeup/atlas'
 import { HUD_BAND, pickCloseupLayout } from '@/ui/closeup/layout'
-import { composeShelf, HIT_KEEP, parseShelfAtlas, SHELF_MAX_BLEED, shelfButtons, shelfContentRect, shelfGeometry } from '@/ui/closeup/shelfAtlas'
+import { clampIndex, cycleStep } from '@/ui/closeup/nav'
+import { composeShelf, HIT_KEEP, parseShelfAtlas, shelfButtons, shelfContentRect, shelfGeometry } from '@/ui/closeup/shelfAtlas'
 import {
-  clampIndex,
-  cycleStep,
   languagePageCount,
   languagePageOf,
   projectsUsing,
@@ -185,7 +185,7 @@ describe('prateleira: regra cover (layout.ts) com a geometria da prateleira', ()
       expect(top, tag).toBeGreaterThanOrEqual(HUD_BAND)
       expect(top + c.h * s, tag).toBeLessThanOrEqual(h)
       expect(left >= 0 && left + c.w * s <= w, tag).toBe(true)
-      for (const n of Object.values(b)) expect(n, tag).toBeLessThanOrEqual(SHELF_MAX_BLEED * s)
+      for (const n of Object.values(b)) expect(n, tag).toBeLessThanOrEqual(SCENE_MAX_BLEED * s)
     }
   })
   it('sangria real: o fundo com sangria substitui bg/*; a ilustração-base não muda', () => {

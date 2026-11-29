@@ -1,16 +1,15 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { unionRect as union, type CloseupLayout } from '@/ui/closeup/layout'
+import { CuedSprite } from '@/ui/closeup/CueRing'
+import { onArrowKeys, useHot, useRovingTabs, useSwipe, type HotHandlers } from '@/ui/closeup/interaction'
+import { unionRect, type CloseupLayout } from '@/ui/closeup/layout'
+import { clampIndex, DIRS, dirStep, type Step } from '@/ui/closeup/nav'
 import { composeShelf, shelfButtons, type ShelfAtlas, type ShelfItem } from '@/ui/closeup/shelfAtlas'
+import { place, sceneViewStyle, type CssVars } from '@/ui/closeup/spriteStyle'
+import { SceneHeader } from '../chrome'
 import type { HighlightRef, ShelfModel } from './model'
 import { LanguagePage, PlannedPage, SpokenPage, TocPage, ToolsList } from './pages'
-import { clampIndex, groupTools, languagePageCount, whereUsed, sceneFontSize, spreadCount, spreadOf } from './skills'
-import { CuedSprite } from '@/ui/closeup/CueRing'
-import { place } from '@/ui/closeup/spriteStyle'
-import { useSwipe } from '@/ui/closeup/useSwipe'
-import { IconButton } from '@/ui/hud/PixelIcon'
-
-type CssVars = CSSProperties & Record<`--${string}`, string>
+import { groupTools, languagePageCount, spreadCount, spreadOf, whereUsed } from './skills'
 
 function useItemLabel(model: ShelfModel) {
   const { t } = useTranslation()
@@ -37,30 +36,15 @@ export function ShelfScene({
   focusTarget: HighlightRef
 }) {
   const { t } = useTranslation()
-  const [hover, setHover] = useState<string | null>(null)
-  const [focused, setFocused] = useState<string | null>(null)
+  // Itens e setas acesos: o do mouse e o do foco podem estar acesos ao mesmo tempo.
+  const { hover, focus, bind } = useHot<string>()
   const itemLabel = useItemLabel(model)
   const s = layout.scale
-  const origin = { x: layout.crop.x, y: layout.crop.y }
-  const hot = [hover, focused].filter((h): h is string => h !== null)
+  const origin = layout.crop
+  const hot = [hover, focus].filter((h): h is string => h !== null)
   const layers = composeShelf(atlas, { open: model.open, night: model.night, dusk: model.dusk, hot })
   const highlight = atlas.highlights[model.open]
-
-  const viewStyle: CssVars = {
-    ...place(layout.crop, s, origin),
-    left: layout.view.x,
-    top: layout.view.y,
-    fontSize: sceneFontSize(s),
-    '--px': `${s}px`,
-    '--paper': atlas.panelBackground,
-  }
-
-  const hotHandlers = (id: string) => ({
-    onMouseEnter: () => setHover(id),
-    onMouseLeave: () => setHover((h) => (h === id ? null : h)),
-    onFocus: () => setFocused(id),
-    onBlur: () => setFocused((f) => (f === id ? null : f)),
-  })
+  const part: PartProps = { model, atlas, s, origin, focusTarget }
 
   return (
     <div
@@ -69,12 +53,8 @@ export function ShelfScene({
         if (e.target === e.currentTarget) model.onClose()
       }}
     >
-      {/* Título visível da visão de perto (A2): sem fundo, no topo, centralizado. */}
-      <h2 id={model.titleId} className="closeup-title">
-        {t('titles.bookshelf')}
-      </h2>
-      <IconButton icon="close" className="shelf__close" onClick={model.onClose} label={t('hud.close')} tip={t('hud.closeTip')} tipAlign="left" />
-      <div className="shelf__view" style={viewStyle}>
+      <SceneHeader model={model} title={t('titles.bookshelf')} />
+      <div className="shelf__view" style={sceneViewStyle(layout, { '--paper': atlas.panelBackground })}>
         {layers.map((l) => {
           const sprite = (
             <CuedSprite
@@ -104,21 +84,19 @@ export function ShelfScene({
             <li key={item.id}>
               <button
                 type="button"
-                className={`shelf__hit${focused === item.id ? ' shelf__hit--lifted' : ''}`}
+                className={`shelf__hit${focus === item.id ? ' shelf__hit--lifted' : ''}`}
                 style={place(item.hit!, s, origin)}
                 aria-label={itemLabel(item)}
                 onClick={() => model.select(item.id)}
-                {...hotHandlers(item.id)}
+                {...bind(item.id)}
               />
             </li>
           ))}
         </ul>
 
-        {highlight?.layout === 'book' && <SceneBook model={model} atlas={atlas} s={s} origin={origin} focusTarget={focusTarget} />}
-        {highlight?.layout === 'tools' && <SceneTools model={model} atlas={atlas} s={s} origin={origin} focusTarget={focusTarget} />}
-        {highlight?.layout === 'hobby' && (
-          <SceneHobby model={model} atlas={atlas} s={s} origin={origin} focusTarget={focusTarget} hotHandlers={hotHandlers} />
-        )}
+        {highlight?.layout === 'book' && <SceneBook {...part} />}
+        {highlight?.layout === 'tools' && <SceneTools {...part} />}
+        {highlight?.layout === 'hobby' && <SceneHobby {...part} bind={bind} />}
       </div>
     </div>
   )
@@ -143,44 +121,33 @@ function SceneBook({ model, atlas, s, origin, focusTarget }: PartProps) {
   const page = clampIndex(model.pages[model.open] ?? 0, total)
   const spread = spreadOf(page)
   const title = isLanguages ? t('bookshelf.languages') : t('bookshelf.spokenLanguages')
+  const spreadLabel = (n: number) => t('bookshelf.pageOf', { n: n + 1, total: spreads })
 
-  const turn = (dir: 1 | -1) => {
+  const turn = (dir: Step) => {
     const next = clampIndex(spread + dir, spreads)
-    if (next === spread) return
-    model.setPage(model.open, next * 2, t('bookshelf.pageOf', { n: next + 1, total: spreads }))
+    if (next !== spread) model.setPage(model.open, next * 2, spreadLabel(next))
   }
-  const jump = (p: number) => {
-    const sp = spreadOf(p)
-    model.setPage(model.open, p, t('bookshelf.pageOf', { n: sp + 1, total: spreads }), true)
-  }
+  const jump = (p: number) => model.setPage(model.open, p, spreadLabel(spreadOf(p)), true)
   const swipe = useSwipe(turn)
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault()
-      turn(e.key === 'ArrowLeft' ? -1 : 1)
-    }
-  }
 
-  const iconK = s
   const renderPage = (p: number) => {
     if (p >= total) return null
-    if (!isLanguages) return p === 0 ? <SpokenPage langs={spokenLanguages} atlas={atlas} iconK={iconK} /> : <PlannedPage langs={plannedLanguages} atlas={atlas} iconK={iconK} />
+    if (!isLanguages) return p === 0 ? <SpokenPage langs={spokenLanguages} atlas={atlas} iconK={s} /> : <PlannedPage langs={plannedLanguages} atlas={atlas} iconK={s} />
     if (p === 0) return <TocPage languages={languages} onJump={jump} />
     const lang = languages[p - 1]
-    return <LanguagePage lang={lang} usedIn={whereUsed(lang, model.projects)} atlas={atlas} iconK={iconK} />
+    return <LanguagePage lang={lang} usedIn={whereUsed(lang, model.projects)} atlas={atlas} iconK={s} />
   }
 
   const box = L.cover
-  const tone = isLanguages ? 'red' : 'blue'
   return (
     <div
       ref={focusTarget}
-      className={`shelf__group shelf-book shelf-book--${tone}`}
+      className={`shelf__group shelf-book shelf-book--${isLanguages ? 'red' : 'blue'}`}
       role="group"
-      aria-label={`${title}. ${t('bookshelf.pageOf', { n: spread + 1, total: spreads })}`}
+      aria-label={`${title}. ${spreadLabel(spread)}`}
       tabIndex={0}
       style={place(box, s, origin)}
-      onKeyDown={onKeyDown}
+      onKeyDown={onArrowKeys(turn)}
       {...swipe}
     >
       {(['left', 'right'] as const).map((side, i) => {
@@ -197,20 +164,17 @@ function SceneBook({ model, atlas, s, origin, focusTarget }: PartProps) {
         )
       })}
       {spreads > 1 &&
-        (['prev', 'next'] as const).map((dir) => {
-          const disabled = dir === 'prev' ? spread === 0 : spread === spreads - 1
-          return (
-            <button
-              key={dir}
-              type="button"
-              className="shelf__corner"
-              style={place(L.pageTurn[dir], s, box)}
-              aria-label={dir === 'prev' ? t('bookshelf.prevPage') : t('bookshelf.nextPage')}
-              aria-disabled={disabled}
-              onClick={() => turn(dir === 'prev' ? -1 : 1)}
-            />
-          )
-        })}
+        DIRS.map((dir) => (
+          <button
+            key={dir}
+            type="button"
+            className="shelf__corner"
+            style={place(L.pageTurn[dir], s, box)}
+            aria-label={dir === 'prev' ? t('bookshelf.prevPage') : t('bookshelf.nextPage')}
+            aria-disabled={dir === 'prev' ? spread === 0 : spread === spreads - 1}
+            onClick={() => turn(dirStep(dir))}
+          />
+        ))}
     </div>
   )
 }
@@ -218,23 +182,10 @@ function SceneBook({ model, atlas, s, origin, focusTarget }: PartProps) {
 function SceneTools({ model, atlas, s, origin, focusTarget }: PartProps) {
   const { t } = useTranslation()
   const L = atlas.layouts.tools
-  const box = L.content
   const sections = groupTools(model.skills.toolGroups, model.skills.tools)
   const [tab, setTab] = useState(0)
   const current = clampIndex(tab, sections.length)
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
-  const go = (i: number) => {
-    const next = (i + sections.length) % sections.length
-    setTab(next)
-    tabRefs.current[next]?.focus()
-  }
-  const onKeyDown = (e: KeyboardEvent) => {
-    const keys: Record<string, number> = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: sections.length - 1 }
-    if (e.key in keys) {
-      e.preventDefault()
-      go(keys[e.key])
-    }
-  }
+  const tabs = useRovingTabs(sections.length, setTab)
   const section = sections[current]
   return (
     <section
@@ -242,20 +193,18 @@ function SceneTools({ model, atlas, s, origin, focusTarget }: PartProps) {
       className="shelf__group shelf-tools"
       aria-labelledby="shelf-tools-title"
       tabIndex={-1}
-      style={place(box, s, origin)}
+      style={place(L.content, s, origin)}
     >
       <div className="shelf-tools__head" style={{ height: L.titleH * s }}>
         <h3 id="shelf-tools-title" className="shelf-tools__title">
           {t('bookshelf.tools')}
         </h3>
         {sections.length > 1 && (
-          <div className="shelf-tools__tabs" role="tablist" aria-label={t('bookshelf.toolSections')} onKeyDown={onKeyDown}>
+          <div className="shelf-tools__tabs" role="tablist" aria-label={t('bookshelf.toolSections')} onKeyDown={(e) => tabs.onTabKey(e, current)}>
             {sections.map(({ group }, i) => (
               <button
                 key={group.id}
-                ref={(el) => {
-                  tabRefs.current[i] = el
-                }}
+                ref={tabs.tabRef(i)}
                 type="button"
                 role="tab"
                 id={`shelf-tools-tab-${group.id}`}
@@ -294,28 +243,21 @@ function SceneTools({ model, atlas, s, origin, focusTarget }: PartProps) {
 /** Distância (px de arte) da base do palco do hobby até o meio da legenda do objeto selecionado. */
 const CAPTION_GAP = 13
 
-function SceneHobby({
-  model,
-  focusTarget,
-  atlas,
-  s,
-  origin,
-  hotHandlers,
-}: PartProps & { hotHandlers: (id: string) => Record<string, () => void> }) {
+function SceneHobby({ model, focusTarget, atlas, s, origin, bind }: PartProps & { bind: (id: string) => HotHandlers }) {
   const { t } = useTranslation()
   const L = atlas.layouts.hobby
-  const box = union(L.stage, L.arrows.prev.rect, L.arrows.next.rect)
+  const box = unionRect(L.stage, L.arrows.prev.rect, L.arrows.next.rect)
   const n = model.hobbyCycle.indexOf(model.open) + 1
   const label = t('bookshelf.hobbyOf', { name: model.hobbyName(model.open), n, total: model.hobbyCycle.length })
   const swipe = useSwipe(model.stepHobby)
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault()
-      model.stepHobby(e.key === 'ArrowLeft' ? -1 : 1)
-    }
-  }
   return (
-    <div className="shelf-hobby" role="group" aria-label={t('bookshelf.hobbies')} style={place(box, s, origin)} onKeyDown={onKeyDown}>
+    <div
+      className="shelf-hobby"
+      role="group"
+      aria-label={t('bookshelf.hobbies')}
+      style={place(box, s, origin)}
+      onKeyDown={onArrowKeys(model.stepHobby)}
+    >
       <div
         ref={focusTarget}
         className="shelf__group shelf-hobby__stage"
@@ -332,15 +274,15 @@ function SceneHobby({
       >
         {model.hobbyName(model.open)}
       </span>
-      {(['prev', 'next'] as const).map((dir) => (
+      {DIRS.map((dir) => (
         <button
           key={dir}
           type="button"
           className="shelf__arrow"
           style={place(L.arrows[dir].rect, s, box)}
           aria-label={dir === 'prev' ? t('bookshelf.prevHobby') : t('bookshelf.nextHobby')}
-          onClick={() => model.stepHobby(dir === 'prev' ? -1 : 1)}
-          {...hotHandlers(`arrow:${dir}`)}
+          onClick={() => model.stepHobby(dirStep(dir))}
+          {...bind(`arrow:${dir}`)}
         />
       ))}
     </div>

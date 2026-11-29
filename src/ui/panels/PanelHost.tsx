@@ -34,8 +34,13 @@ const SCENE_PANELS: ReadonlySet<InteractableId> = new Set(['bookshelf', 'journal
 
 const TITLE_ID = 'panel-title'
 
-/** Botão do menu de teclado do HUD para o objeto `id` (`data-object-id`), se existir. */
-const menuButtonFor = (id: InteractableId) =>
+/**
+ * Para onde o foco volta quando ninguém o tinha ao abrir (clique/toque no canvas): o botão ☰ do
+ * menu de objetos. Focar o item do menu escondido o revelaria no canto, por cima do ☰. Sem renderer
+ * (menu sempre visível, sem ☰), o item do objeto `id`.
+ */
+const returnFallback = (id: InteractableId) =>
+  document.querySelector<HTMLElement>('.objects-menu-toggle') ??
   document.querySelector<HTMLElement>(`.objects-menu [data-object-id="${CSS.escape(id)}"]`)
 
 // Hospeda o painel do objeto aberto: diálogo modal, foco preso, Esc/clique fora fecham.
@@ -66,10 +71,10 @@ export function PanelHost() {
     const id = openId
     return () => {
       // Quem abriu (item do menu); aberto por clique/toque no canvas (nada focado, ou o próprio
-      // diálogo, que já saiu da página): o item do menu do mesmo objeto. O fundo já saiu do
+      // diálogo, que já saiu da página): o botão ☰ (`returnFallback`). O fundo já saiu do
       // `inert` (mesmo commit). Fechado por clique/toque: sem anel de foco nem rolagem, e o menu
       // não aparece (ele só abre com :focus-visible).
-      const target = pickReturnTarget(returnTo, menuButtonFor(id))
+      const target = pickReturnTarget(returnTo, returnFallback(id))
       if (target) restoreFocus(target, lastModality())
     }
   }, [openId])
@@ -100,6 +105,8 @@ export function PanelHost() {
     'aria-labelledby': TITLE_ID,
     tabIndex: -1,
   } as const
+  // Mesmo markup do PanelLoading (chrome.tsx), escrito aqui: importar chrome.tsx no PanelHost puxa
+  // o chunk compartilhado dos painéis para o JS inicial.
   const loading = (
     <div className="panel" role="status">
       <h2 id={TITLE_ID}>{t(`titles.${openId}`)}</h2>

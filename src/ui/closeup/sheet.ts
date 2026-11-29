@@ -1,7 +1,8 @@
 // Contrato da ilustração da visão de perto (docs/arte/specs.md §3): PNG com os frames lado a lado
 // + JSON Hash do Aseprite com `meta.frameTags` e `meta.quartoPixel` (contentRect, crops, 9-slice).
 // `parseCloseupSheet` normaliza o JSON; o que faltar cai nos valores da spec.
-import type { CloseupGeometry, Rect } from './layout'
+import { isObj, num, obj, rawFrames, resolveSibling, sheetImage, toRect, toSides, toSize, ZERO_RECT } from './json'
+import type { CloseupGeometry } from './layout'
 
 export interface SheetFrame {
   /** Posição do frame no PNG (px a 1×). */
@@ -49,34 +50,6 @@ export const SPEC = {
   frame9: { size: { w: 48, h: 48 }, slice: { top: 9, right: 8, bottom: 15, left: 8 }, scale: 2 },
 } as const
 
-type Json = Record<string, unknown>
-const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
-const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
-
-/** Aceita `[w, h]` ou `{ w, h }`. */
-function toSize(v: unknown, d: { w: number; h: number }) {
-  if (Array.isArray(v) && v.length === 2) return { w: num(v[0], d.w), h: num(v[1], d.h) }
-  if (isObj(v)) return { w: num(v.w, d.w), h: num(v.h, d.h) }
-  return { ...d }
-}
-
-/** Aceita `[x, y, w, h]` ou `{ x, y, w, h }`. */
-export function toRect(v: unknown, fallback: Rect): Rect {
-  if (Array.isArray(v) && v.length === 4 && v.every((n) => typeof n === 'number')) {
-    const [x, y, w, h] = v as number[]
-    return { x, y, w, h }
-  }
-  if (isObj(v)) return { x: num(v.x, fallback.x), y: num(v.y, fallback.y), w: num(v.w, fallback.w), h: num(v.h, fallback.h) }
-  return { ...fallback }
-}
-
-/** Sangria real `{ left, top, right, bottom }` (px de arte, ≥ 0; campo ausente = 0). */
-export function toSides(v: unknown): { top: number; right: number; bottom: number; left: number } {
-  const o = isObj(v) ? v : {}
-  const n = (k: string) => Math.max(0, Math.floor(num(o[k], 0)))
-  return { top: n('top'), right: n('right'), bottom: n('bottom'), left: n('left') }
-}
-
 function toSlice(v: unknown, d: NineSlice['slice']): NineSlice['slice'] {
   // Ordem CSS: topo, direita, base, esquerda.
   if (Array.isArray(v) && v.length === 4) {
@@ -87,13 +60,6 @@ function toSlice(v: unknown, d: NineSlice['slice']): NineSlice['slice'] {
   return { ...d }
 }
 
-/** Resolve `name` relativo ao diretório de `baseUrl` (o JSON). */
-export function resolveSibling(baseUrl: string, name: string): string {
-  if (/^(data:|blob:|https?:|\/)/.test(name)) return name
-  const dir = baseUrl.includes('/') ? baseUrl.slice(0, baseUrl.lastIndexOf('/') + 1) : ''
-  return dir + name
-}
-
 /**
  * Normaliza o JSON da ilustração.
  * @param json conteúdo do `.json` (Aseprite Hash ou Array)
@@ -101,14 +67,14 @@ export function resolveSibling(baseUrl: string, name: string): string {
  * @param frameUrl caminho padrão do PNG da moldura 9-slice
  */
 export function parseCloseupSheet(json: unknown, jsonUrl: string, frameUrl: string): CloseupSheet {
-  const root = isObj(json) ? json : {}
-  const meta = isObj(root.meta) ? root.meta : {}
-  const qp = isObj(meta.quartoPixel) ? meta.quartoPixel : {}
+  const root = obj(json)
+  const meta = obj(root.meta)
+  const qp = obj(meta.quartoPixel)
 
   // Frames na ordem do arquivo (Hash preserva a ordem de inserção).
-  const rawFrames = Array.isArray(root.frames) ? root.frames : isObj(root.frames) ? Object.values(root.frames) : []
-  const frames: SheetFrame[] = rawFrames.filter(isObj).map((f) => {
-    const r = toRect(f.frame, { x: 0, y: 0, w: 0, h: 0 })
+  const raw = rawFrames(root)
+  const frames: SheetFrame[] = raw.filter(isObj).map((f) => {
+    const r = toRect(f.frame, ZERO_RECT)
     return { x: r.x, y: r.y, duration: num(f.duration, 100) }
   })
 
@@ -120,17 +86,15 @@ export function parseCloseupSheet(json: unknown, jsonUrl: string, frameUrl: stri
   }
   if (Object.keys(tags).length === 0 && frames.length > 0) tags.on = [frames[0]]
 
-  const firstFrame = rawFrames.find(isObj)
-  const sourceSize = firstFrame && isObj(firstFrame.sourceSize) ? firstFrame.sourceSize : {}
-  const size = toSize(qp.size, toSize(sourceSize, SPEC.size))
-  const metaSize = isObj(meta.size) ? meta.size : {}
+  const size = toSize(qp.size, toSize(obj(raw.find(isObj)?.sourceSize), SPEC.size))
+  const metaSize = obj(meta.size)
   const sheet = { w: num(metaSize.w, size.w * Math.max(frames.length, 1)), h: num(metaSize.h, size.h) }
 
-  const crops = isObj(qp.crops) ? qp.crops : {}
-  const n9 = isObj(qp.nineSlice) ? qp.nineSlice : isObj(qp.frame9) ? qp.frame9 : isObj(qp.frame) ? qp.frame : {}
+  const crops = obj(qp.crops)
+  const n9 = isObj(qp.nineSlice) ? qp.nineSlice : isObj(qp.frame9) ? qp.frame9 : obj(qp.frame)
 
   return {
-    image: resolveSibling(jsonUrl, typeof meta.image === 'string' ? meta.image : jsonUrl.slice(jsonUrl.lastIndexOf('/') + 1).replace(/\.json$/, '.png')),
+    image: sheetImage(meta, jsonUrl),
     sheet,
     size,
     contentRect: toRect(qp.contentRect, SPEC.contentRect),
@@ -157,16 +121,15 @@ export function parseCloseupSheet(json: unknown, jsonUrl: string, frameUrl: stri
  */
 export function parseOverlay(ref: unknown, json: unknown, jsonUrl: string): Overlay | undefined {
   if (!isObj(ref) || typeof ref.image !== 'string') return undefined
-  const root = isObj(json) ? json : {}
-  const rawFrames = Array.isArray(root.frames) ? root.frames : isObj(root.frames) ? Object.values(root.frames) : []
-  const first = rawFrames.find(isObj)
+  const raw = rawFrames(obj(json))
+  const first = raw.find(isObj)
   const r = toRect(first?.frame, { x: 0, y: 0, w: 12, h: 12 })
-  const at = Array.isArray(ref.at) ? { x: num(ref.at[0], 0), y: num(ref.at[1], 0) } : toRect(ref.at, { x: 0, y: 0, w: 0, h: 0 })
+  const at = Array.isArray(ref.at) ? { x: num(ref.at[0], 0), y: num(ref.at[1], 0) } : toRect(ref.at, ZERO_RECT)
   return {
     image: resolveSibling(jsonUrl, ref.image),
     at: { x: at.x, y: at.y },
     frame: { w: r.w, h: r.h },
-    count: Math.max(rawFrames.length, 1),
+    count: Math.max(raw.length, 1),
     duration: num(first?.duration, 200),
   }
 }

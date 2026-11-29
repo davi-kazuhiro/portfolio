@@ -1,11 +1,11 @@
-import type { KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { onArrowKeys, useSwipe } from '@/ui/closeup/interaction'
+import { clampIndex, type Step } from '@/ui/closeup/nav'
+import { Pager, TextHeader } from '../chrome'
 import type { HighlightRef, ShelfModel } from './model'
 import { LanguagePage, PlannedPage, SpokenPage, TocPage, ToolsList } from './pages'
-import { clampIndex, groupTools, languagePageCount, whereUsed } from './skills'
+import { groupTools, languagePageCount, whereUsed } from './skills'
 import { FrameImage } from './Sprite'
-import { useSwipe } from '@/ui/closeup/useSwipe'
-import { IconButton } from '@/ui/hud/PixelIcon'
 
 type Section = 'languages' | 'spoken-languages' | 'tools' | 'hobbies'
 
@@ -26,10 +26,7 @@ export function ShelfText({ model, focusTarget }: { model: ShelfModel; focusTarg
 
   return (
     <div className="shelf-text" style={model.atlas ? { background: model.atlas.panelBackground } : undefined}>
-      <header className="shelf-text__header">
-        <h2 id={model.titleId}>{t('bookshelf.title')}</h2>
-        <IconButton icon="close" onClick={model.onClose} label={t('hud.close')} tip={t('hud.closeTip')} tipAlign="right" />
-      </header>
+      <TextHeader model={model} title={t('bookshelf.title')} />
       <nav className="shelf-text__nav" aria-label={t('bookshelf.sections')}>
         {sections.map((sec) => (
           <button
@@ -75,26 +72,22 @@ function TextLanguages({ model, focusTarget }: { model: ShelfModel; focusTarget:
   const { languages } = model.skills
   const total = languagePageCount(languages)
   const page = clampIndex(model.pages.languages ?? 0, total)
+  const pageLabel = (p: number) => t('bookshelf.pageOf', { n: p + 1, total })
   const go = (p: number, refocus = false) => {
     const next = clampIndex(p, total)
-    if (next !== page) model.setPage('languages', next, t('bookshelf.pageOf', { n: next + 1, total }), refocus)
+    if (next !== page) model.setPage('languages', next, pageLabel(next), refocus)
   }
-  const swipe = useSwipe((dir) => go(page + dir))
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault()
-      go(page + (e.key === 'ArrowLeft' ? -1 : 1))
-    }
-  }
+  const step = (dir: Step) => go(page + dir)
+  const swipe = useSwipe(step)
   const lang = page > 0 ? languages[page - 1] : null
   return (
     <section
       ref={focusTarget}
       tabIndex={0}
       role="group"
-      aria-label={`${t('bookshelf.languages')}. ${t('bookshelf.pageOf', { n: page + 1, total })}`}
+      aria-label={`${t('bookshelf.languages')}. ${pageLabel(page)}`}
       className="shelf-text__section shelf-text__book"
-      onKeyDown={onKeyDown}
+      onKeyDown={onArrowKeys(step)}
       {...swipe}
     >
       {lang ? (
@@ -102,17 +95,14 @@ function TextLanguages({ model, focusTarget }: { model: ShelfModel; focusTarget:
       ) : (
         <TocPage languages={languages} onJump={(p) => go(p, true)} />
       )}
-      <div className="shelf-text__pager">
-        <button type="button" className="pixel-btn" aria-disabled={page === 0} onClick={() => go(page - 1)}>
-          <span aria-hidden="true">‹ </span>
-          {t('bookshelf.prevPage')}
-        </button>
-        <span>{t('bookshelf.pageOf', { n: page + 1, total })}</span>
-        <button type="button" className="pixel-btn" aria-disabled={page === total - 1} onClick={() => go(page + 1)}>
-          {t('bookshelf.nextPage')}
-          <span aria-hidden="true"> ›</span>
-        </button>
-      </div>
+      <Pager
+        prevLabel={t('bookshelf.prevPage')}
+        nextLabel={t('bookshelf.nextPage')}
+        status={pageLabel(page)}
+        onStep={step}
+        atStart={page === 0}
+        atEnd={page === total - 1}
+      />
     </section>
   )
 }
@@ -123,12 +113,6 @@ function TextHobby({ model, focusTarget }: { model: ShelfModel; focusTarget: Hig
   const name = model.hobbyName(model.open)
   const frame = model.atlas?.highlights[model.open]?.parts[0]?.frame
   const swipe = useSwipe(model.stepHobby)
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault()
-      model.stepHobby(e.key === 'ArrowLeft' ? -1 : 1)
-    }
-  }
   return (
     <section
       ref={focusTarget}
@@ -136,24 +120,17 @@ function TextHobby({ model, focusTarget }: { model: ShelfModel; focusTarget: Hig
       role="group"
       aria-label={t('bookshelf.hobbyOf', { name, n, total: model.hobbyCycle.length })}
       className="shelf-text__section shelf-text__hobby"
-      onKeyDown={onKeyDown}
+      onKeyDown={onArrowKeys(model.stepHobby)}
       {...swipe}
     >
       <h3 className="book-page__title">{name}</h3>
       <div className="shelf-text__stage">{model.atlas && frame && <FrameImage atlas={model.atlas} frame={frame} k={2} />}</div>
-      <div className="shelf-text__pager">
-        <button type="button" className="pixel-btn" onClick={() => model.stepHobby(-1)}>
-          <span aria-hidden="true">‹ </span>
-          {t('bookshelf.prevHobby')}
-        </button>
-        <span>
-          {n} / {model.hobbyCycle.length}
-        </span>
-        <button type="button" className="pixel-btn" onClick={() => model.stepHobby(1)}>
-          {t('bookshelf.nextHobby')}
-          <span aria-hidden="true"> ›</span>
-        </button>
-      </div>
+      <Pager
+        prevLabel={t('bookshelf.prevHobby')}
+        nextLabel={t('bookshelf.nextHobby')}
+        status={`${n} / ${model.hobbyCycle.length}`}
+        onStep={model.stepHobby}
+      />
     </section>
   )
 }

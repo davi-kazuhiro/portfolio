@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { frameBackground } from '@/ui/closeup/spriteStyle'
+import { TextHeader } from '../chrome'
 import { externalProps, resumeNote } from './contact'
-import type { PhoneModel } from './model'
-import { RESUME_NOTE_ID } from './model'
+import { RESUME_NOTE_ID, type PhoneModel } from './model'
 import { ResumeButton } from './ResumeButton'
 
 /** Escala dos sprites no modo texto (avatar 24 → 48 px, botões 22 → 44 px, alfinete 7 → 14 px). */
@@ -28,12 +28,7 @@ export function PhoneText({ model }: { model: PhoneModel }) {
 
   return (
     <div className="shelf-text phone-text" style={atlas ? { background: atlas.panelBackground } : undefined}>
-      <header className="shelf-text__header">
-        <h2 id={model.titleId}>{t('phone.title')}</h2>
-        <button type="button" className="pixel-btn" onClick={model.onClose}>
-          {t('hud.close')}
-        </button>
-      </header>
+      <TextHeader model={model} title={t('phone.title')} />
       <div className="shelf-text__body phone-text__body">
         <div className="phone-text__card">
           {atlas && avatar && <span role="img" aria-label={t('phone.avatarAlt')} className="phone-text__sprite" style={frameBackground(atlas, avatar, K)} />}

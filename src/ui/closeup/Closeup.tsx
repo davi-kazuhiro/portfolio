@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode, type RefCallback, type RefObject } from 'react'
+import { useEffect, useMemo, useState, type ReactNode, type RefCallback, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { HudSlot } from '@/ui/hud/HudSlot'
 import type { InteractableId } from '@/game/objects/registry'
+import { HudSlot } from '@/ui/hud/HudSlot'
+import { CloseButton } from '@/ui/hud/PixelIcon'
 import { bleedStrips } from './bleed'
 import { useReducedMotion, useViewportSize } from './hooks'
 import { HUD_BAND, pickCloseupLayout, screenFontSize } from './layout'
 import { bootSequence, SPEC } from './sheet'
+import type { CssVars } from './spriteStyle'
 import { useCloseupSheet } from './useCloseupSheet'
 import { usePeriodAtOpen } from './useNightAtOpen'
-import { IconButton } from '@/ui/hud/PixelIcon'
 
 interface CloseupProps {
   id: InteractableId
@@ -19,14 +20,12 @@ interface CloseupProps {
   /** Atributos do diálogo (role, aria-*, tabIndex), definidos pelo PanelHost. */
   dialogProps: Record<string, unknown>
   onOutsideClick: () => void
-  /** Botão "Fechar (Esc)" no canto, como nas outras visões de perto. */
+  /** X de fechar (Esc) no canto, como nas outras visões de perto. */
   onClose: () => void
   children: ReactNode
 }
 
 const SPEC_GEOMETRY = { size: SPEC.size, contentRect: SPEC.contentRect, crops: SPEC.crops }
-
-type CssVars = CSSProperties & Record<`--${string}`, string>
 
 // Visão de perto (ADR 0006): ilustração frontal em escala inteira cobrindo a janela inteira
 // (regra "cover" de layout.ts, com sangria esticando a borda da arte) e o painel dentro da área
@@ -146,7 +145,7 @@ export function Closeup({ id, dialogRef, setDialogRef, dialogProps, onOutsideCli
         style={screenStyle}
       >
         {/* Dentro do diálogo (foco preso), mas fixo no canto da janela, fora da tela do monitor. */}
-        <IconButton icon="close" className="closeup__close" onClick={onClose} label={t('hud.close')} tip={t('hud.closeTip')} tipAlign="left" />
+        <CloseButton className="closeup__close" onClick={onClose} />
         {/* Título visível (A2), fixo no topo da janela. Na moldura do celular a janela retrô já
             tem barra de título. Só visual: o nome acessível é o <h2> do painel. */}
         {layout.mode === 'cover' && (

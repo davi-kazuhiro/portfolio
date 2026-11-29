@@ -16,6 +16,13 @@ import { readQuartoPixel } from './spriteMeta'
 // cobririam o anel), abaixo do que está na frente (o próximo objeto está a +1 de profundidade).
 const OUTLINE_DEPTH = 0.005
 
+// Eventos de ponteiro que o interagível escuta no sprite (desligados no destroy).
+const POINTER_EVENTS = [
+  Phaser.Input.Events.GAMEOBJECT_POINTER_OVER,
+  Phaser.Input.Events.GAMEOBJECT_POINTER_OUT,
+  Phaser.Input.Events.GAMEOBJECT_POINTER_UP,
+]
+
 export interface InteractableHandlers {
   onHover: (id: InteractableId, over: boolean) => void
   // Soltou o dedo/botão sobre o objeto; quem decide se foi toque ou arrasto é a cena (gestures.isTap).
@@ -134,9 +141,7 @@ export class Interactable {
   destroy() {
     // No shutdown do jogo (HMR, desmontagem) o sprite pode já ter sido destruído.
     if (this.sprite.scene) this.sprite.removeInteractive()
-    this.sprite.off(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER)
-    this.sprite.off(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT)
-    this.sprite.off(Phaser.Input.Events.GAMEOBJECT_POINTER_UP)
+    for (const event of POINTER_EVENTS) this.sprite.off(event)
     this.outline.destroy()
     this.cue.destroy()
   }

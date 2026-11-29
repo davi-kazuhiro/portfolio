@@ -1,5 +1,7 @@
+import type { DeskItemKind } from '@/ui/closeup/atlases'
 import type { DeskItemAtlas } from '@/ui/closeup/deskItemAtlas'
-import type { DeskItemKind } from '@/ui/closeup/useDeskItemAtlas'
+import type { Step } from '@/ui/closeup/nav'
+import type { CloseupModel } from '../types'
 
 /** Um item do carrossel (álbum ou jogo), já com os textos prontos para mostrar. */
 export interface DeskEntry {
@@ -11,21 +13,15 @@ export interface DeskEntry {
 }
 
 // Estado compartilhado entre a ilustração (DeskItemScene) e o modo texto (DeskItemText).
-export interface DeskItemModel {
+export interface DeskItemModel extends CloseupModel<DeskItemAtlas> {
   /** Namespace do i18n e tipo do atlas (`headset` ou `controller`). */
   ns: DeskItemKind
-  atlas: DeskItemAtlas | null
-  night: boolean
-  /** Entardecer: fundo em `dusk` (dia × tint-dusk). */
-  dusk: boolean
   entries: DeskEntry[]
   /** Campos de cada linha da legenda (do atlas, ou o padrão do painel). */
   lines: string[]
   open: number
   /** Anterior/próximo, dando a volta; anuncia a troca. */
-  step: (dir: 1 | -1) => void
-  titleId: string
-  onClose: () => void
+  step: (dir: Step) => void
 }
 
 /** Linhas da legenda do item, na ordem de `lines`, sem as vazias. */

@@ -75,7 +75,7 @@ export function ComputerPanel({ titleId, onClose }: PanelProps) {
         <h2 id={titleId} className="retro-window__title">
           {t('computer.windowTitle')}
         </h2>
-        <button className="retro-window__close" onClick={onClose} aria-label={t('hud.close')}>
+        <button type="button" className="pixel-btn retro-window__close" onClick={onClose} aria-label={t('hud.close')}>
           <span aria-hidden="true">X</span>
         </button>
       </div>

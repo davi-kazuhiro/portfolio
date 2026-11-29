@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser'
 import { focusZoom, maxZoomFor, rectCenter, roomView, snapCenter, type CameraView, type Rect, type RoomFraming } from './cameraMath'
 import { deviceScaleOf } from './deviceScale'
-import { canPan, clampView, panBounds, STEP_DURATION, zoomAround, zoomRange, type Point } from './gestures'
+import { canPan, clampView, nearestStep, panBounds, STEP_DURATION, zoomAround, type Point } from './gestures'
 import { prefersReducedMotion } from './motion'
 
 export const FOCUS_DURATION = 400
@@ -91,8 +91,7 @@ export class FocusCamera {
   // lugar o melhor possível; tween curto, instantâneo com reduced-motion. Só no estado 'room'.
   zoomTo(zoom: number, anchor: Point): boolean {
     if (this._state !== 'room') return false
-    const { min, max } = zoomRange(this.roomZoom, this.k)
-    const z1 = Math.max(min, Math.min(max, Math.round(zoom)))
+    const z1 = nearestStep(zoom, this.roomZoom, this.k)
     if (z1 === this.view.zoom) return false
     this.liftWorld = 0
     const from = this.displayed()
@@ -169,7 +168,7 @@ export class FocusCamera {
   }
 
   // Centro do foco, alinhado ao pixel da tela para o zoom final.
-  private focusView(rect: Rect) {
+  private focusView(rect: Rect): CameraView {
     const zoom = focusZoom(this.cam.width, this.cam.height, rect, this.roomZoom, maxZoomFor(this.k))
     const c = rectCenter(rect)
     return { zoom, x: snapCenter(c.x, this.cam.width, zoom), y: snapCenter(c.y, this.cam.height, zoom) }
@@ -194,8 +193,7 @@ export class FocusCamera {
       done()
       return true
     }
-    const view = this.focusView(rect)
-    this.animate(view.x, view.y, view.zoom, done)
+    this.animate(this.focusView(rect), done)
     return true
   }
 
@@ -229,8 +227,7 @@ export class FocusCamera {
       finish()
       return
     }
-    const view = this.returnView()
-    this.animate(view.x, view.y, view.zoom, finish)
+    this.animate(this.returnView(), finish)
   }
 
   // Vista para onde o zoom-out volta: a de antes do foco (reclampada) ou o enquadramento.
@@ -238,9 +235,7 @@ export class FocusCamera {
     const before = this.before
     this.before = null
     if (!before) return this.roomView()
-    const { min, max } = zoomRange(this.roomZoom, this.k)
-    const zoom = Math.max(min, Math.min(max, before.zoom))
-    return clampView({ ...before, zoom }, this.screen, this.bounds)
+    return clampView({ ...before, zoom: nearestStep(before.zoom, this.roomZoom, this.k) }, this.screen, this.bounds)
   }
 
   destroy() {
@@ -250,13 +245,13 @@ export class FocusCamera {
     this.scene.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this)
   }
 
-  private animate(x: number, y: number, zoom: number, onDone: () => void) {
+  private animate(view: CameraView, onDone: () => void) {
     const gen = ++this.generation
     if (prefersReducedMotion()) {
       // Interrompe uma animação em curso (resetFX não cobre o zoom).
       this.cam.resetFX()
       this.cam.zoomEffect.reset()
-      this.cam.setZoom(zoom).centerOn(x, y)
+      this.apply(view)
       onDone()
       return
     }
@@ -266,7 +261,7 @@ export class FocusCamera {
       pending--
       if (pending === 0) {
         // Garante o estado final exato (zoom inteiro, centro em pixel inteiro).
-        this.cam.setZoom(zoom).centerOn(x, y)
+        this.apply(view)
         // `onDone` roda depois da pilha atual: este callback é chamado pelo `update` do efeito
         // antes do `effectComplete`, que zera `isRunning`. Se `onDone` começasse outra animação
         // aqui (fila de 'focus-object' no fim do zoom-out), o `effectComplete` do efeito antigo
@@ -276,25 +271,23 @@ export class FocusCamera {
         })
       }
     }
-    this.cam.pan(x, y, FOCUS_DURATION, FOCUS_EASE, true, (_cam, progress) => {
+    const onProgress = (_cam: Phaser.Cameras.Scene2D.Camera, progress: number) => {
       if (progress >= 1) step()
-    })
-    this.cam.zoomTo(zoom, FOCUS_DURATION, FOCUS_EASE, true, (_cam, progress) => {
-      if (progress >= 1) step()
-    })
+    }
+    this.cam.pan(view.x, view.y, FOCUS_DURATION, FOCUS_EASE, true, onProgress)
+    this.cam.zoomTo(view.zoom, FOCUS_DURATION, FOCUS_EASE, true, onProgress)
   }
 
   private snapToRoom() {
-    const view = this.roomView()
-    this.cam.setZoom(view.zoom).centerOn(view.x, view.y)
+    this.apply(this.roomView())
     this.liftWorld = 0
     this.applyLift(false)
   }
 
-  private snapToTarget() {
-    if (!this.target) return this.snapToRoom()
-    const view = this.focusView(this.target)
-    this.cam.setZoom(view.zoom).centerOn(view.x, view.y)
+  // Reenquadra na hora para o estado atual: o quarto ou o objeto em foco.
+  private snap() {
+    if (this._state === 'room' || !this.target) this.snapToRoom()
+    else this.apply(this.focusView(this.target))
   }
 
   private onResize(gameSize: Phaser.Structs.Size) {
@@ -308,15 +301,13 @@ export class FocusCamera {
       this.pendingResize = true
       return
     }
-    if (this._state === 'room') this.snapToRoom()
-    else this.snapToTarget()
+    this.snap()
   }
 
   private flushResize() {
     if (!this.pendingResize) return
     this.pendingResize = false
     this.before = null
-    if (this._state === 'room') this.snapToRoom()
-    else this.snapToTarget()
+    this.snap()
   }
 }

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { getContent } from '@/content'
 import { HUD_BAND, pickCloseupLayout } from '@/ui/closeup/layout'
 import { composeJournal, journalGeometry, parseJournalAtlas, tabArt, tabLabelRect, tabState } from '@/ui/closeup/journalAtlas'
-import { buildPages, educationPlace, isCurrent, locationLine, monthIndex, tabKeyTarget, turnPage } from '@/ui/panels/journal/experience'
+import { stepIndex, tabKeyTarget } from '@/ui/closeup/nav'
+import { buildPages, educationPlace, isCurrent, locationLine, monthIndex } from '@/ui/panels/journal/experience'
 
 const JSON_URL = 'assets/ui/closeup-journal.json'
 const raw: unknown = JSON.parse(readFileSync('public/assets/ui/closeup-journal.json', 'utf8'))
@@ -132,10 +133,10 @@ describe('experiências', () => {
   })
 
   it('paginação presa nas pontas e teclado das abas com volta', () => {
-    expect(turnPage(0, -1, 3)).toBe(0)
-    expect(turnPage(1, 1, 3)).toBe(2)
-    expect(turnPage(2, 1, 3)).toBe(2)
-    expect(turnPage(0, 1, 0)).toBe(0)
+    expect(stepIndex(0, -1, 3)).toBe(0)
+    expect(stepIndex(1, 1, 3)).toBe(2)
+    expect(stepIndex(2, 1, 3)).toBe(2)
+    expect(stepIndex(0, 1, 0)).toBe(0)
     expect(tabKeyTarget('ArrowDown', 2, 3)).toBe(0)
     expect(tabKeyTarget('ArrowUp', 0, 3)).toBe(2)
     expect(tabKeyTarget('End', 0, 3)).toBe(2)

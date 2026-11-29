@@ -35,12 +35,7 @@ export class RoomGestures {
   ) {
     // Por padrão o Phaser só tem 1 ponteiro de toque; a pinça precisa de 2.
     if (!scene.input.pointer2) scene.input.addPointer(1)
-    const input = scene.input
-    input.on(Phaser.Input.Events.POINTER_DOWN, this.onDown, this)
-    input.on(Phaser.Input.Events.POINTER_MOVE, this.onMove, this)
-    input.on(Phaser.Input.Events.POINTER_UP, this.onUp, this)
-    input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onUp, this)
-    input.on(Phaser.Input.Events.POINTER_WHEEL, this.onWheel, this)
+    this.listen(true)
   }
 
   // Durante arrasto/pinça o hover é ignorado.
@@ -55,12 +50,23 @@ export class RoomGestures {
   }
 
   destroy() {
+    this.listen(false)
+  }
+
+  // Liga (ou desliga) os ouvintes de ponteiro do gesto.
+  private listen(on: boolean) {
     const input = this.scene.input
-    input.off(Phaser.Input.Events.POINTER_DOWN, this.onDown, this)
-    input.off(Phaser.Input.Events.POINTER_MOVE, this.onMove, this)
-    input.off(Phaser.Input.Events.POINTER_UP, this.onUp, this)
-    input.off(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onUp, this)
-    input.off(Phaser.Input.Events.POINTER_WHEEL, this.onWheel, this)
+    const handlers: [string, (pointer: Phaser.Input.Pointer, ...rest: never[]) => void][] = [
+      [Phaser.Input.Events.POINTER_DOWN, this.onDown],
+      [Phaser.Input.Events.POINTER_MOVE, this.onMove],
+      [Phaser.Input.Events.POINTER_UP, this.onUp],
+      [Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onUp],
+      [Phaser.Input.Events.POINTER_WHEEL, this.onWheel],
+    ]
+    for (const [event, fn] of handlers) {
+      if (on) input.on(event, fn, this)
+      else input.off(event, fn, this)
+    }
   }
 
   private touchesDown(): Phaser.Input.Pointer[] {

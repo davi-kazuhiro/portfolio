@@ -4,7 +4,7 @@ import { EventBus } from '../EventBus'
 import { isoToScreen, tileRectCenter } from '../iso'
 import { Interactable } from '../objects/Interactable'
 import type { InteractableId } from '../objects/registry'
-import { readQuartoPixel, SURFACE_DEPTH_OFFSET } from '../objects/spriteMeta'
+import { readQuartoPixel, SURFACE_DEPTH_OFFSET, type QuartoPixelMeta } from '../objects/spriteMeta'
 import { prefersReducedMotion } from '../systems/motion'
 import { litObject, padRect, topCenterOnScreen, type Rect, type RoomFraming } from '../systems/cameraMath'
 import { FocusCamera } from '../systems/FocusCamera'
@@ -12,7 +12,7 @@ import { RoomGestures } from '../systems/RoomGestures'
 import { touchMinHit } from '../systems/gestures'
 import { deviceScaleOf } from '../systems/deviceScale'
 import { DayNight } from '../systems/DayNight'
-import { parsePeriod, periodAt, type Period } from '../systems/period'
+import { devPeriod, periodAt, type Period } from '../systems/period'
 import { readRoomMap, type PlacedSpec } from '../systems/RoomMap'
 import { GameAudio } from '../systems/Audio'
 import { markVisited } from '../systems/entranceMath'
@@ -82,10 +82,7 @@ export class Room extends Phaser.Scene {
     markVisited()
     // Quem está por cima recebe o clique (o caderno sobre o computador).
     this.input.topOnly = true
-    this.forcedPeriod = data?.period ?? null
-    if (import.meta.env.DEV) {
-      this.forcedPeriod ??= parsePeriod(new URLSearchParams(window.location.search).get('period'))
-    }
+    this.forcedPeriod = data?.period ?? devPeriod()
     this.dayNight = new DayNight(this, this.currentPeriod())
     const room = readRoomMap(this)
 
@@ -100,8 +97,7 @@ export class Room extends Phaser.Scene {
     }
 
     // Objetos sobre móvel (`mount: "surface"`) vão depois, quando o móvel já tem profundidade.
-    const isSurface = (id: string) =>
-      this.textures.exists(id) && readQuartoPixel(this.textures.get(id)).mount === 'surface'
+    const isSurface = (id: string) => this.textures.exists(id) && this.meta(id).mount === 'surface'
     const interactables = [
       ...room.interactables.filter((s) => !isSurface(s.id)),
       ...room.interactables.filter((s) => isSurface(s.id)),
@@ -165,7 +161,7 @@ export class Room extends Phaser.Scene {
 
     // Vindo da porta: termina o clarão de "atravessar" (sem animação com reduced-motion).
     if (data?.via === 'door' && !prefersReducedMotion()) {
-      this.cameras.main.fadeIn(THROUGH_FADE_IN_MS, FLASH_RGB[0], FLASH_RGB[1], FLASH_RGB[2])
+      this.cameras.main.fadeIn(THROUGH_FADE_IN_MS, ...FLASH_RGB)
     }
     // Pedido do menu acessível feito na porta: fluxo normal (zoom → 'object-open').
     if (data?.focus) this.requestFocus(data.focus)
@@ -207,7 +203,7 @@ export class Room extends Phaser.Scene {
   // Parede: faixa fixa. Chão: col + row da âncora. Sobre móvel: profundidade do móvel +
   // `depthOffset` (acima da mesa e das camadas sólidas dela, abaixo da cadeira e do gabinete).
   private depthOf(key: string, isoDepth: number) {
-    const meta = readQuartoPixel(this.textures.get(key))
+    const meta = this.meta(key)
     if (meta.mount === 'wall-back' || meta.mount === 'wall-left') return DEPTH.wall
     if (meta.mount === 'surface') {
       const base = meta.surfaceOf ? this.placedDepth.get(meta.surfaceOf) : undefined
@@ -217,26 +213,29 @@ export class Room extends Phaser.Scene {
     return DEPTH.floor + isoDepth
   }
 
+  // `meta.quartoPixel` do sprite carregado `key`.
+  private meta(key: string) {
+    return readQuartoPixel(this.textures.get(key))
+  }
+
+  // Sprites carregados (na ordem de ROOM_SPRITES) cujo `meta.quartoPixel` passa em `test`.
+  private spritesWhere(test: (meta: QuartoPixelMeta) => boolean) {
+    return Object.keys(ROOM_SPRITES).filter((k) => this.textures.exists(k) && test(this.meta(k)))
+  }
+
   // Máscara de clique (`hitMaskOf: <key>`), carregada mas nunca desenhada. Frame 0 do atlas.
   private hitMaskOf(key: string) {
-    const maskKey = Object.keys(ROOM_SPRITES).find(
-      (k) => this.textures.exists(k) && readQuartoPixel(this.textures.get(k)).hitMaskOf === key,
-    )
+    const [maskKey] = this.spritesWhere((m) => m.hitMaskOf === key)
     return maskKey ? { key: maskKey, frame: this.textures.get(maskKey).getFrameNames()[0] } : undefined
   }
 
   // Camadas = sprites cujo JSON diz `layerOf: <key>`, na ordem de ROOM_SPRITES.
   private placeLayers(key: string, main: Phaser.GameObjects.Sprite) {
-    const layers: Phaser.GameObjects.Sprite[] = []
     const base = main.depth === DEPTH.shell ? DEPTH.shellLayer : main.depth
-    const keys = Object.keys(ROOM_SPRITES).filter(
-      (k) => this.textures.exists(k) && readQuartoPixel(this.textures.get(k)).layerOf === key,
-    )
-    keys.forEach((layerKey, i) => {
-      const sync = readQuartoPixel(this.textures.get(layerKey)).syncFramesWith === key ? main : undefined
-      layers.push(this.addSprite(layerKey, main.x, main.y, base + LAYER_STEP * (i + 1), sync))
+    return this.spritesWhere((m) => m.layerOf === key).map((layerKey, i) => {
+      const sync = this.meta(layerKey).syncFramesWith === key ? main : undefined
+      return this.addSprite(layerKey, main.x, main.y, base + LAYER_STEP * (i + 1), sync)
     })
-    return layers
   }
 
   private addSprite(key: string, x: number, y: number, depth: number, syncWith?: Phaser.GameObjects.Sprite) {

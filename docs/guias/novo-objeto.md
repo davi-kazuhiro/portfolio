@@ -15,7 +15,7 @@ Exemplo: um violão (`guitar`) que mostra hobbies.
 4. **Registry**: adicionar `{ id: 'guitar', labelKey: 'objects.guitar' }` em `src/game/objects/registry.ts`.
 5. **Rótulos** (`ui-engineer`): chave `objects.guitar` em `src/i18n/locales/pt.json` e `en.json`. O teste `tests/registry.test.ts` falha se faltar.
 6. **Conteúdo** (`content-curator`): `src/content/{pt,en}/hobbies.json` e exportar em `src/content/index.ts`.
-7. **Painel** (`ui-engineer`): `src/ui/panels/GuitarPanel.tsx` e registrá-lo no mapa de painéis do `PanelHost`. Se tiver visão de perto, todo elemento clicável da cena ganha `<CueRing>` logo antes do sprite (anel branco piscando; sem frame de hover dourado).
+7. **Painel** (`ui-engineer`): `src/ui/panels/GuitarPanel.tsx` e registrá-lo no mapa de painéis do `PanelHost`. Se tiver visão de perto, todo elemento clicável da cena ganha `<CueRing>` logo antes do sprite (anel branco piscando; sem frame de hover dourado). Painel-cena (ilustração em tela cheia + modo texto): seguir o molde de "Peças compartilhadas dos painéis-cena" em [arquitetura/ui.md](../adr/arquitetura/ui.md) (atlas em `ATLASES`, `useCloseupScene`, `SceneHeader`/`TextHeader` com o X de fechar, `Pager`, `useListNav`), em vez de copiar outro painel.
 8. **Verificar** (`qa-a11y`): aparece no menu acessível, anel branco piscando no quarto, hover mostra o outline, abre com clique e com Enter, fecha com Esc, PT e EN.
 
 Fora o manifesto em `assets.ts`, nenhuma mudança no motor da cena é necessária.

@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getContent } from '@/content'
-import { useViewportSize } from '@/ui/closeup/hooks'
+import { ATLASES } from '@/ui/closeup/atlases'
+import { useListNav } from '@/ui/closeup/interaction'
 import { journalGeometry } from '@/ui/closeup/journalAtlas'
-import { HUD_BAND, pickCloseupLayout } from '@/ui/closeup/layout'
-import { useJournalAtlas } from '@/ui/closeup/useJournalAtlas'
-import { useNightAtOpen } from '@/ui/closeup/useNightAtOpen'
-import { buildPages, turnPage } from './journal/experience'
+import { useCloseupScene } from '@/ui/closeup/useCloseupScene'
+import { LiveMessage, PanelLoading } from './chrome'
+import { buildPages } from './journal/experience'
 import { JournalScene } from './journal/JournalScene'
 import { JournalText } from './journal/JournalText'
 import type { JournalModel } from './journal/model'
@@ -20,56 +20,22 @@ export function JournalPanel({ titleId, onClose }: PanelProps) {
   const { t, i18n } = useTranslation()
   const content = getContent(toLocale(i18n.language))
   const pages = useMemo(() => buildPages(content.experiences, content.education), [content])
-
-  const atlasState = useJournalAtlas()
-  const atlas = atlasState.status === 'ready' ? atlasState.atlas : null
-  const vp = useViewportSize()
-  const { night, dusk } = useNightAtOpen()
+  const { loading, atlas, night, dusk, layout } = useCloseupScene(ATLASES.journal, journalGeometry)
   // "Atual" é calculado com a data da abertura.
   const [now] = useState(() => new Date())
 
-  const [rawPage, setPage] = useState(0)
-  const [message, setMessage] = useState('')
   const total = pages.length
-  const page = Math.min(rawPage, Math.max(total - 1, 0))
+  const announce = useCallback((i: number) => t('journal.pageOf', { current: i + 1, total }), [t, total])
+  const { index: page, goTo, step: turn, message } = useListNav(total, announce)
 
-  const geometry = useMemo(() => (atlas ? journalGeometry(atlas) : null), [atlas])
-  const layout = geometry ? pickCloseupLayout(vp.w, vp.h, geometry, HUD_BAND) : null
-  const sceneMode = layout !== null && layout.mode === 'cover'
-
-  const goTo = useCallback(
-    (i: number) => {
-      const next = Math.min(Math.max(i, 0), Math.max(total - 1, 0))
-      setPage(next)
-      setMessage(t('journal.pageOf', { current: next + 1, total }))
-    },
-    [t, total],
-  )
-  const turn = useCallback(
-    (dir: 1 | -1) => {
-      const next = turnPage(page, dir, total)
-      if (next !== page) goTo(next)
-    },
-    [page, total, goTo],
-  )
-
-  if (atlasState.status === 'loading') {
-    return (
-      <div className="panel shelf-loading" role="status">
-        <h2 id={titleId}>{t('journal.title')}</h2>
-        <p>{t('panel.loading')}</p>
-      </div>
-    )
-  }
+  if (loading) return <PanelLoading titleId={titleId} title={t('journal.title')} />
 
   const model: JournalModel = { atlas, night, dusk, pages, page, goTo, turn, now, titleId, onClose }
 
   return (
     <>
-      {sceneMode && layout && atlas ? <JournalScene model={model} atlas={atlas} layout={layout} /> : <JournalText model={model} />}
-      <div className="visually-hidden" aria-live="polite">
-        {message}
-      </div>
+      {layout && atlas ? <JournalScene model={model} atlas={atlas} layout={layout} /> : <JournalText model={model} />}
+      <LiveMessage message={message} />
     </>
   )
 }

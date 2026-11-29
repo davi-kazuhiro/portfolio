@@ -1,9 +1,6 @@
 import type { ShelfAtlas } from '@/ui/closeup/shelfAtlas'
 import { frameBackground } from '@/ui/closeup/spriteStyle'
 
-// A camada da cena é genérica (prateleira e caderno).
-export { SceneSprite } from '@/ui/closeup/SceneSprite'
-
 /** Ícone 8×8 do atlas em escala `k`; sem desenho (ou sem atlas), um quadradinho. */
 export function Icon({ atlas, name, k }: { atlas: ShelfAtlas | null; name: string; k: number }) {
   const frameName = atlas?.icons[name]

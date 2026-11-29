@@ -4,11 +4,11 @@ import { EventBus } from '../EventBus'
 import type { InteractableId } from '../objects/registry'
 import { createLocalAnims, frameNames, frameTags, tagFrames } from '../objects/spriteMeta'
 import { GameAudio } from '../systems/Audio'
-import { snapCenter } from '../systems/cameraMath'
+import { snapCenter, worldToScreen } from '../systems/cameraMath'
 import { deviceScaleOf } from '../systems/deviceScale'
-import { availableTag, doorTag, ENTRANCE, entranceView, worldToScreen } from '../systems/entranceMath'
+import { availableTag, doorTag, ENTRANCE, entranceView } from '../systems/entranceMath'
 import { prefersReducedMotion } from '../systems/motion'
-import { parsePeriod, periodAt, type Period } from '../systems/period'
+import { devPeriod, periodAt, type Period } from '../systems/period'
 
 // Dados passados ao Room na troca de cena.
 export interface RoomStartData {
@@ -59,7 +59,7 @@ export class Entrance extends Phaser.Scene {
     this.opening = false
     this.roomData = undefined
     this.hovered = false
-    const forced = import.meta.env.DEV ? parsePeriod(new URLSearchParams(window.location.search).get('period')) : null
+    const forced = devPeriod()
     this.requestedPeriod = forced ?? undefined
     this.period = forced ?? periodAt(new Date())
 
@@ -199,7 +199,7 @@ export class Entrance extends Phaser.Scene {
     const cam = this.cameras.main
     cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.goToRoom({ via: 'door' }))
     cam.zoomTo(this.zoom * THROUGH_ZOOM, THROUGH_MS, 'Quad.easeIn')
-    cam.fadeOut(THROUGH_MS, FLASH_RGB[0], FLASH_RGB[1], FLASH_RGB[2])
+    cam.fadeOut(THROUGH_MS, ...FLASH_RGB)
   }
 
   private goToRoom(data: RoomStartData) {

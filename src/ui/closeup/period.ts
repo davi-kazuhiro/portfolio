@@ -12,11 +12,6 @@ export function periodAt(date: Date): DayPeriod {
   return 'day'
 }
 
-// Só a noite: atalho para quem não tem variante de entardecer.
-export function isNightAt(date: Date): boolean {
-  return periodAt(date) === 'night'
-}
-
 /** Próximo período do botão do HUD: dia → tarde → noite → dia. */
 export function nextPeriod(p: DayPeriod): DayPeriod {
   return p === 'day' ? 'dusk' : p === 'dusk' ? 'night' : 'day'

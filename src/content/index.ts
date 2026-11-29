@@ -1,25 +1,25 @@
 // Ponto único de acesso ao conteúdo. Cada idioma tem os mesmos arquivos em content/<lang>/.
 // Todos os arquivos de pt/ têm espelho em en/ (mesmas chaves e estrutura).
-import about from './pt/about.json'
-import albums from './pt/albums.json'
-import albumsEn from './en/albums.json'
-import games from './pt/games.json'
-import gamesEn from './en/games.json'
-import awards from './pt/awards.json'
-import education from './pt/education.json'
+import aboutPt from './pt/about.json'
+import albumsPt from './pt/albums.json'
+import awardsPt from './pt/awards.json'
+import educationPt from './pt/education.json'
 import experiencesPt from './pt/experiences.json'
-import extras from './pt/extras.json'
-import profile from './pt/profile.json'
-import profileEn from './en/profile.json'
-import projects from './pt/projects.json'
-import skills from './pt/skills.json'
-import skillsEn from './en/skills.json'
-import experiencesEn from './en/experiences.json'
-import educationEn from './en/education.json'
-import awardsEn from './en/awards.json'
+import extrasPt from './pt/extras.json'
+import gamesPt from './pt/games.json'
+import profilePt from './pt/profile.json'
+import projectsPt from './pt/projects.json'
+import skillsPt from './pt/skills.json'
 import aboutEn from './en/about.json'
+import albumsEn from './en/albums.json'
+import awardsEn from './en/awards.json'
+import educationEn from './en/education.json'
+import experiencesEn from './en/experiences.json'
 import extrasEn from './en/extras.json'
+import gamesEn from './en/games.json'
+import profileEn from './en/profile.json'
 import projectsEn from './en/projects.json'
+import skillsEn from './en/skills.json'
 
 /**
  * Um prêmio ou certificado (quadros, `frames`). O array já vem na ordem de exibição (mais recente
@@ -130,16 +130,16 @@ export interface Game {
 }
 
 const pt = {
-  about,
-  albums: albums as Album[],
-  awards: awards as Award[],
-  games: games as Game[],
-  education: education as Education[],
+  about: aboutPt,
+  albums: albumsPt as Album[],
+  awards: awardsPt as Award[],
+  games: gamesPt as Game[],
+  education: educationPt as Education[],
   experiences: experiencesPt as Experience[],
-  extras,
-  profile,
-  projects,
-  skills,
+  extras: extrasPt,
+  profile: profilePt,
+  projects: projectsPt,
+  skills: skillsPt,
 }
 
 export type Content = typeof pt
@@ -147,15 +147,15 @@ export type Locale = 'pt' | 'en'
 
 const en: Content = {
   about: aboutEn,
-  extras: extrasEn,
-  projects: projectsEn,
-  profile: profileEn,
-  skills: skillsEn,
-  experiences: experiencesEn as Experience[],
-  education: educationEn as Education[],
-  awards: awardsEn as Award[],
   albums: albumsEn as Album[],
+  awards: awardsEn as Award[],
   games: gamesEn as Game[],
+  education: educationEn as Education[],
+  experiences: experiencesEn as Experience[],
+  extras: extrasEn,
+  profile: profileEn,
+  projects: projectsEn,
+  skills: skillsEn,
 }
 
 const byLocale: Record<Locale, Content> = { pt, en }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { focusZoom, maxZoomFor, MAX_ZOOM, padRect, roomView, snapCenter, topCenterOnScreen, type Rect, type RoomFraming } from '@/game/systems/cameraMath'
+import { focusZoom, maxZoomFor, MAX_ZOOM, padRect, roomView, snapCenter, topCenterOnScreen, worldToScreen, type Rect, type RoomFraming } from '@/game/systems/cameraMath'
 import { canvasSize, cssToGame, deviceScaleOf, gameToCss, pointToCss, renderScale, setDeviceScale } from '@/game/systems/deviceScale'
-import { worldToScreen, entranceView } from '@/game/systems/entranceMath'
+import { entranceView } from '@/game/systems/entranceMath'
 import { exceedsSlop, isTap, pinchZoom, stepZoom, touchMinHit, zoomRange } from '@/game/systems/gestures'
 
 // Mesmo enquadramento de camera-room.test.ts (room-shell 472×386).

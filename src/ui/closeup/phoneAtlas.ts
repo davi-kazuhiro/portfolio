@@ -2,21 +2,18 @@
 // Frames recortados com a posição na ilustração em `spriteSourceSize`; composição, rects e cores
 // em `meta.quartoPixel`. Tudo aqui é puro e testável.
 import {
-  isObj,
-  num,
-  obj,
-  parseAtlasBase,
-  pickPeriod,
-  R,
-  str,
-  toDrawable,
-  toSize,
+  backgroundFrame,
+  layerList,
+  parseSceneAtlas,
+  sceneGeometry,
+  toPlaced,
   type CueFlags,
-  type Drawable,
-  type SpriteAtlas,
+  type Placed,
+  type PlacedHover,
+  type SceneAtlas,
 } from './atlas'
-import type { CloseupGeometry, Rect, Sides } from './layout'
-import { toRect, toSides } from './sheet'
+import { num, obj, R, str, strMap, toRect, toSize } from './json'
+import type { CloseupGeometry, Rect } from './layout'
 
 /**
  * Botões-ícone do celular, na ordem da tela. O atlas ainda traz o frame `app/phone` (WhatsApp),
@@ -28,32 +25,16 @@ export const PHONE_APP_IDS: readonly PhoneAppId[] = ['email', 'linkedin', 'githu
 export type ResumeLang = 'pt' | 'en'
 export const RESUME_LANGS: readonly ResumeLang[] = ['pt', 'en']
 
-export interface Placed {
-  rect: Rect
-  frame: string
-}
-
-export interface ButtonArt extends Placed {
-  hover: Placed | null
-}
-
 /** Botão de app: `dx` (px de arte) leva o frame da posição desenhada no atlas até `rect`. */
-export interface AppArt extends ButtonArt {
+export interface AppArt extends PlacedHover {
   dx: number
 }
 
-export interface CvArt extends ButtonArt {
+export interface CvArt extends PlacedHover {
   disabled: Placed | null
 }
 
-export interface PhoneAtlas extends SpriteAtlas {
-  size: { w: number; h: number }
-  crop: Rect
-  minScale: number
-  bleed: Sides
-  panelBackground: string
-  background: Drawable
-  backgroundBleed: Drawable | null
+export interface PhoneAtlas extends SceneAtlas {
   phone: Placed & { body: Rect; bodyRadius: number }
   screen: { rect: Rect; radius: number; header: Rect; notch: Rect; home: Rect }
   content: Rect
@@ -112,13 +93,8 @@ export function centeredAppXs(content: Rect, count: number, size = APP_SIZE, pit
   return Array.from({ length: count }, (_, n) => x0 + pitch * n)
 }
 const cvRect = (lang: ResumeLang) => R(lang === 'pt' ? 110 : 162, 137, 48, 18)
-
-function toPlaced(v: unknown, rect: Rect = R(0, 0, 0, 0), frame?: string): Placed | null {
-  if (!isObj(v)) return frame ? { rect, frame } : null
-  const f = typeof v.frame === 'string' ? v.frame : frame
-  if (!f) return null
-  return { rect: toRect(v.rect, rect), frame: f }
-}
+/** Moldura de hover: 2 px de arte em volta do botão. */
+const hoverRect = (r: Rect) => R(r.x - 2, r.y - 2, r.w + 4, r.h + 4)
 
 /**
  * Normaliza o JSON do atlas do celular.
@@ -126,9 +102,8 @@ function toPlaced(v: unknown, rect: Rect = R(0, 0, 0, 0), frame?: string): Place
  * @param jsonUrl caminho do `.json`, para resolver `meta.image`
  */
 export function parsePhoneAtlas(json: unknown, jsonUrl: string): PhoneAtlas {
-  const { image, sheet, frames, qp } = parseAtlasBase(json, jsonUrl)
   const S = PHONE_SPEC
-  const size = toSize(qp.size, S.size)
+  const { qp, ...scene } = parseSceneAtlas(json, jsonUrl, S)
   const phone = obj(qp.phone)
   const screen = obj(qp.screen)
   const slots = obj(qp.slots)
@@ -153,18 +128,16 @@ export function parsePhoneAtlas(json: unknown, jsonUrl: string): PhoneAtlas {
     const rect = R(xs[n], appY, APP_SIZE, APP_SIZE)
     const drawnX = toRect(v.rect, R(110 + APP_PITCH * n, appY, APP_SIZE, APP_SIZE)).x
     const frame = typeof v.frame === 'string' ? v.frame : `app/${id}`
-    const hover = obj(v.hover)
-    const hoverFrame = typeof hover.frame === 'string' ? hover.frame : `${frame}/hover`
-    items[id] = { rect, frame, dx: rect.x - drawnX, hover: { rect: R(rect.x - 2, rect.y - 2, rect.w + 4, rect.h + 4), frame: hoverFrame } }
+    const hoverFrame = str(obj(v.hover).frame, `${frame}/hover`)
+    items[id] = { rect, frame, dx: rect.x - drawnX, hover: { rect: hoverRect(rect), frame: hoverFrame } }
   })
 
   const cvItem = (lang: ResumeLang): CvArt => {
     const v = obj(cv[lang])
     const p = toPlaced(v, cvRect(lang), `cv/${lang}`)!
-    const hoverRect = { x: p.rect.x - 2, y: p.rect.y - 2, w: p.rect.w + 4, h: p.rect.h + 4 }
     return {
       ...p,
-      hover: toPlaced(v.hover, hoverRect, `${p.frame}/hover`),
+      hover: toPlaced(v.hover, hoverRect(p.rect), `${p.frame}/hover`),
       disabled: toPlaced(v.disabled, p.rect, `${p.frame}/disabled`),
     }
   }
@@ -173,16 +146,7 @@ export function parsePhoneAtlas(json: unknown, jsonUrl: string): PhoneAtlas {
   const labels = xs.map((x) => R(x - (APP_PITCH - APP_SIZE) / 2, labelY, APP_PITCH, 7))
 
   return {
-    image,
-    sheet,
-    frames,
-    size,
-    crop: toRect(obj(qp.crops).full, R(0, 0, size.w, size.h)),
-    minScale: num(qp.minScale, S.minScale),
-    bleed: toSides(qp.bleed),
-    panelBackground: str(qp.panelBackground, S.panelBackground),
-    background: toDrawable(qp.background) ?? { rect: R(0, 0, size.w, size.h), day: 'bg/day', night: 'bg/night' },
-    backgroundBleed: isObj(qp.background) ? toDrawable(qp.background.bleed) : null,
+    ...scene,
     phone: {
       rect: toRect(phone.rect, S.phone),
       frame: str(phone.frame, 'phone'),
@@ -209,11 +173,7 @@ export function parsePhoneAtlas(json: unknown, jsonUrl: string): PhoneAtlas {
       labels,
       cvLabel: toRect(slots.cvLabel, S.cvLabel),
     },
-    apps: {
-      ids,
-      items,
-      colors: Object.fromEntries(Object.entries(obj(apps.colors)).filter(([, v]) => typeof v === 'string')) as Record<string, string>,
-    },
+    apps: { ids, items, colors: strMap(apps.colors) },
     cv: {
       items: { pt: cvItem('pt'), en: cvItem('en') },
       iconRect: toRect(cv.iconRect, S.iconRect),
@@ -279,13 +239,8 @@ export function cvFrame(atlas: PhoneAtlas, lang: ResumeLang, available: boolean,
  * anel leva a borda escura, senão some. Frames ausentes do atlas são pulados. Só o fundo muda à noite.
  */
 export function composePhone(atlas: PhoneAtlas, { night, dusk = false, hot = null, resume }: PhoneComposeOptions): PhoneLayer[] {
-  const layers: PhoneLayer[] = []
-  const push = (l: PhoneLayer) => {
-    if (atlas.frames[l.frame]) layers.push(l)
-  }
-  const pick = (d: Drawable) => pickPeriod(d, night, dusk)
-  const bgBleed = atlas.backgroundBleed && atlas.frames[pick(atlas.backgroundBleed)] ? atlas.backgroundBleed : null
-  push({ key: 'bg', role: 'background', frame: pick(bgBleed ?? atlas.background) })
+  const { layers, push } = layerList<PhoneLayer>(atlas)
+  push({ key: 'bg', role: 'background', frame: backgroundFrame(atlas, night, dusk) })
   push({ key: 'phone', role: 'phone', frame: atlas.phone.frame })
   push({ key: 'status', role: 'status', frame: atlas.statusBar.frame })
   push({ key: 'avatar', role: 'avatar', frame: atlas.avatar.frame })
@@ -311,18 +266,5 @@ export function composePhone(atlas: PhoneAtlas, { night, dusk = false, hot = nul
 
 // ---------- Geometria da visão de perto (regra "cover", layout.ts) ----------
 
-/** Sangria sintética máxima (px de arte), como no caderno. */
-export const PHONE_MAX_BLEED = 48
-
 /** Geometria para `pickCloseupLayout`: o aparelho inteiro precisa ficar visível. */
-export function phoneGeometry(atlas: PhoneAtlas): CloseupGeometry {
-  return {
-    size: atlas.size,
-    contentRect: atlas.phone.rect,
-    crops: { full: atlas.crop },
-    minContent: { w: 0, h: 0 },
-    minScale: atlas.minScale,
-    bleed: atlas.bleed,
-    maxBleed: PHONE_MAX_BLEED,
-  }
-}
+export const phoneGeometry = (atlas: PhoneAtlas): CloseupGeometry => sceneGeometry(atlas, atlas.phone.rect)

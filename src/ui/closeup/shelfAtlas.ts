@@ -2,24 +2,19 @@
 // (trimmed) + JSON Hash do Aseprite. Cada frame traz a posição na ilustração 320×180 em
 // `spriteSourceSize`; a composição vem de `meta.quartoPixel`. Tudo aqui é puro e testável.
 import {
-  isObj,
-  num,
-  parseAtlasBase,
+  backgroundFrame,
+  layerList,
+  parseSceneAtlas,
   pickPeriod,
-  R,
-  str,
+  sceneGeometry,
   toDrawable,
-  toSize,
-  ZERO_RECT as ZERO,
-  type AtlasFrame,
   type CueFlags,
   type Drawable,
-  type SpriteAtlas,
+  type SceneAtlas,
 } from './atlas'
-import { unionRect, type CloseupGeometry, type Rect, type Sides } from './layout'
-import { toRect, toSides } from './sheet'
-
-export type { AtlasFrame, Drawable }
+import { isObj, num, obj, R, str, strList, strMap, toRect, toSize, ZERO_RECT as ZERO } from './json'
+import { unionRect, type CloseupGeometry, type Rect } from './layout'
+import { DIRS, type Dir } from './nav'
 
 export type ShelfKind = 'book' | 'duck' | 'hobby' | 'decor'
 
@@ -68,23 +63,13 @@ export interface ShelfLayouts {
   }
   hobby: {
     stage: Rect
-    arrows: { prev: ShelfArrow; next: ShelfArrow }
+    arrows: Record<Dir, ShelfArrow>
     cycle: string[]
   }
 }
 
-export interface ShelfAtlas extends SpriteAtlas {
-  /** Tamanho da ilustração (320×180). */
-  size: { w: number; h: number }
-  crop: Rect
-  minScale: number
-  panelBackground: string
+export interface ShelfAtlas extends SceneAtlas {
   defaultOpen: string
-  background: Drawable
-  /** Fundo com a sangria real em volta (`background.bleed`, ex.: `bleed/day` 480×308 em −80, −64). */
-  backgroundBleed: Drawable | null
-  /** Sangria real em volta da ilustração (`meta.quartoPixel.bleed`, px de arte). */
-  bleed: Sides
   shelf: ShelfItem[]
   highlights: Record<string, Highlight>
   layouts: ShelfLayouts
@@ -156,7 +141,7 @@ function toHighlight(v: unknown): Highlight | null {
   return { layout, shadow: toDrawable(v.shadow), parts }
 }
 
-function toArrow(v: unknown, rect: Rect, name: 'prev' | 'next'): ShelfArrow {
+function toArrow(v: unknown, rect: Rect, name: Dir): ShelfArrow {
   const d = toDrawable(v) ?? { rect, day: `arrow/${name}/day`, night: `arrow/${name}/night` }
   return { ...d, hover: isObj(v) ? toDrawable(v.hover) : null }
 }
@@ -167,53 +152,38 @@ function toArrow(v: unknown, rect: Rect, name: 'prev' | 'next'): ShelfArrow {
  * @param jsonUrl caminho do `.json`, para resolver `meta.image`
  */
 export function parseShelfAtlas(json: unknown, jsonUrl: string): ShelfAtlas {
-  const { image, sheet, frames, qp } = parseAtlasBase(json, jsonUrl)
+  const { qp, ...scene } = parseSceneAtlas(json, jsonUrl, SHELF_SPEC)
 
-  const size = toSize(qp.size, SHELF_SPEC.size)
-  const crops = isObj(qp.crops) ? qp.crops : {}
-
-  const layouts = isObj(qp.layouts) ? qp.layouts : {}
-  const book = isObj(layouts.book) ? layouts.book : {}
+  const layouts = obj(qp.layouts)
+  const book = obj(layouts.book)
   const bookPages = Array.isArray(book.pages) ? book.pages : []
-  const bookContent = isObj(book.content) ? book.content : {}
-  const pageTurn = isObj(book.pageTurn) ? book.pageTurn : {}
-  const tools = isObj(layouts.tools) ? layouts.tools : {}
-  const title = isObj(tools.title) ? tools.title : {}
-  const hobby = isObj(layouts.hobby) ? layouts.hobby : {}
-  const arrows = isObj(hobby.arrows) ? hobby.arrows : {}
+  const bookContent = obj(book.content)
+  const pageTurn = obj(book.pageTurn)
+  const tools = obj(layouts.tools)
+  const title = obj(tools.title)
+  const hobby = obj(layouts.hobby)
+  const arrows = obj(hobby.arrows)
   const T = SHELF_SPEC.tools
 
   const highlights: Record<string, Highlight> = {}
-  for (const [id, h] of Object.entries(isObj(qp.highlights) ? qp.highlights : {})) {
+  for (const [id, h] of Object.entries(obj(qp.highlights))) {
     const hl = toHighlight(h)
     if (hl) highlights[id] = hl
   }
 
-  const iconsMeta = isObj(qp.icons) ? qp.icons : {}
-  const icons: Record<string, string> = {}
-  for (const [name, frame] of Object.entries(isObj(iconsMeta.frames) ? iconsMeta.frames : {})) {
-    if (typeof frame === 'string') icons[name] = frame
-  }
+  const iconsMeta = obj(qp.icons)
+  const icons = strMap(iconsMeta.frames)
   // Ícones presentes no atlas mas fora de `icons.frames` também valem.
-  for (const name of Object.keys(frames)) {
+  for (const name of Object.keys(scene.frames)) {
     if (name.startsWith('icon/') && !(name.slice(5) in icons)) icons[name.slice(5)] = name
   }
 
   const shelf = (Array.isArray(qp.shelf) ? qp.shelf : []).map(toItem).filter((i): i is ShelfItem => i !== null)
-  const cycleRaw = Array.isArray(hobby.cycle) ? hobby.cycle.filter((c): c is string => typeof c === 'string') : []
+  const cycle = strList(hobby.cycle)
 
   return {
-    image,
-    sheet,
-    size,
-    crop: toRect(crops.full, R(0, 0, size.w, size.h)),
-    minScale: num(qp.minScale, SHELF_SPEC.minScale),
-    panelBackground: str(qp.panelBackground, SHELF_SPEC.panelBackground),
+    ...scene,
     defaultOpen: str(qp.defaultOpen, SHELF_SPEC.defaultOpen),
-    frames,
-    background: toDrawable(qp.background) ?? { rect: R(0, 0, size.w, size.h), day: 'bg/day', night: 'bg/night' },
-    backgroundBleed: isObj(qp.background) ? toDrawable(qp.background.bleed) : null,
-    bleed: toSides(qp.bleed),
     shelf,
     highlights,
     layouts: {
@@ -247,7 +217,7 @@ export function parseShelfAtlas(json: unknown, jsonUrl: string): ShelfAtlas {
           prev: toArrow(arrows.prev, SHELF_SPEC.hobby.prev, 'prev'),
           next: toArrow(arrows.next, SHELF_SPEC.hobby.next, 'next'),
         },
-        cycle: cycleRaw.length > 0 ? cycleRaw : [...SHELF_SPEC.hobby.cycle],
+        cycle: cycle.length > 0 ? cycle : [...SHELF_SPEC.hobby.cycle],
       },
     },
     icons,
@@ -288,15 +258,11 @@ export interface ComposeOptions {
  */
 export function composeShelf(atlas: ShelfAtlas, { open, night, dusk = false, hot = [] }: ComposeOptions): Layer[] {
   const pick = (d: Drawable) => pickPeriod(d, night, dusk)
-  const layers: Layer[] = []
-  const push = (l: Layer) => {
-    if (atlas.frames[l.frame]) layers.push(l)
-  }
+  const { layers, push } = layerList<Layer>(atlas)
   const hl = open ? atlas.highlights[open] : undefined
 
   // Fundo com a sangria real quando existe (já contém `bg/*` no meio); senão, só a ilustração.
-  const bgBleed = atlas.backgroundBleed && atlas.frames[pick(atlas.backgroundBleed)] ? atlas.backgroundBleed : null
-  push({ key: 'bg', role: 'background', frame: pick(bgBleed ?? atlas.background) })
+  push({ key: 'bg', role: 'background', frame: backgroundFrame(atlas, night, dusk) })
   if (hl?.shadow) push({ key: 'hl-shadow', role: 'highlight-shadow', frame: pick(hl.shadow) })
   for (const item of atlas.shelf) {
     if (item.id !== open && item.shadow) push({ key: `shadow:${item.id}`, role: 'shadow', ref: item.id, frame: pick(item.shadow) })
@@ -322,7 +288,7 @@ export function composeShelf(atlas: ShelfAtlas, { open, night, dusk = false, hot
   const float = hl?.layout === 'hobby' || undefined
   for (const p of hl?.parts ?? []) push({ key: `part:${p.part}`, role: 'part', frame: p.frame, float })
   if (hl?.layout === 'hobby') {
-    for (const dir of ['prev', 'next'] as const) {
+    for (const dir of DIRS) {
       const a = atlas.layouts.hobby.arrows[dir]
       const isHot = hot.includes(`arrow:${dir}`)
       push({ key: `arrow:${dir}`, role: 'arrow', ref: dir, frame: a.day, cue: true, hot: isHot || undefined })
@@ -346,12 +312,6 @@ export function shelfButtons(atlas: ShelfAtlas, open: string | null): ShelfItem[
 export const HIT_KEEP = 15
 
 /**
- * Sangria máxima por lado (px de arte). Maior que a do computador porque em cima e embaixo a
- * prateleira só tem parede listrada, que esticada na vertical continua igual (ex.: 1024×768 a 3×).
- */
-export const SHELF_MAX_BLEED = 48
-
-/**
  * Área que precisa ficar inteira visível: todos os destaques (livro aberto, pato + cartão,
  * palco + setas do hobby; todos, para a cena não pular ao trocar de item) e a parte de baixo de
  * cada item clicável da tábua.
@@ -369,14 +329,4 @@ export function shelfContentRect(atlas: ShelfAtlas): Rect {
 }
 
 /** Geometria para `pickCloseupLayout`: a ilustração inteira, com `shelfContentRect` como conteúdo. */
-export function shelfGeometry(atlas: ShelfAtlas): CloseupGeometry {
-  return {
-    size: atlas.size,
-    contentRect: shelfContentRect(atlas),
-    crops: { full: atlas.crop },
-    minContent: { w: 0, h: 0 },
-    minScale: atlas.minScale,
-    bleed: atlas.bleed,
-    maxBleed: SHELF_MAX_BLEED,
-  }
-}
+export const shelfGeometry = (atlas: ShelfAtlas): CloseupGeometry => sceneGeometry(atlas, shelfContentRect(atlas))

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { worldToScreen } from '@/game/systems/cameraMath'
 import {
   availableTag,
   doorTag,
@@ -7,7 +8,6 @@ import {
   readVisited,
   shouldSkipEntrance,
   VISITED_KEY,
-  worldToScreen,
 } from '@/game/systems/entranceMath'
 
 describe('entranceView (escala inteira, zona segura em telas estreitas)', () => {
