@@ -1,30 +1,23 @@
 // Atlas da visão de perto dos quadros (docs/arte/specs/7-quadros.md, variação A "galeria de
 // molduras"): `closeup-frames.{png,json}`. Frames recortados com a posição na ilustração em
 // `spriteSourceSize`; composição, rects e cores em `meta.quartoPixel`. Tudo aqui é puro e testável.
-import { isObj, num, obj, parseAtlasBase, pickPeriod, R, str, toDrawable, toSize, type CueFlags, type Drawable, type SpriteAtlas } from './atlas'
-import { unionRect, type CloseupGeometry, type Rect, type Sides } from './layout'
-import { toRect, toSides } from './sheet'
+import {
+  backgroundFrame,
+  layerList,
+  parseSceneAtlas,
+  sceneGeometry,
+  toPlaced,
+  toPlacedHover,
+  type CueFlags,
+  type Placed,
+  type PlacedHover,
+  type SceneAtlas,
+} from './atlas'
+import { num, obj, R, str, toRect } from './json'
+import { unionRect, type CloseupGeometry, type Rect } from './layout'
+import { canStep, DIRS, type Dir } from './nav'
 
-/** Frame posicionado na ilustração (na vaga 0, para as miniaturas). */
-export interface Placed {
-  rect: Rect
-  frame: string
-}
-
-export interface PlacedHover extends Placed {
-  hover: Placed | null
-}
-
-export type ArrowDir = 'prev' | 'next'
-
-export interface FramesAtlas extends SpriteAtlas {
-  size: { w: number; h: number }
-  crop: Rect
-  minScale: number
-  bleed: Sides
-  panelBackground: string
-  background: Drawable
-  backgroundBleed: Drawable | null
+export interface FramesAtlas extends SceneAtlas {
   /** Moldura grande do certificado aberto (já no fundo). */
   frame: Rect
   /** Papel decorado do certificado aberto: um frame por tema, em ciclo pelo índice (j mod themes). */
@@ -36,7 +29,7 @@ export interface FramesAtlas extends SpriteAtlas {
   /** Texto "1 / 5" (DOM) e a plaquinha (já no fundo). */
   counter: { text: Rect; plaque: Rect }
   /** Setas: `rect` = botão do DOM; o normal já está no fundo, `hover` por cima no hover/foco. */
-  arrows: Record<ArrowDir, PlacedHover>
+  arrows: Record<Dir, PlacedHover>
   thumbs: {
     slots: number
     /** Botão de cada vaga (já deslocado). */
@@ -79,26 +72,14 @@ export const FRAMES_SPEC = {
 /** Rect da vaga `j` pela fórmula da spec: 2 colunas × 4 linhas, passo 40. */
 export const thumbSlotRect = (j: number): Rect => R(234 + 40 * (j % 2), 18 + 40 * Math.floor(j / 2), 32, 24)
 
-function toPlaced(v: unknown, rect: Rect = R(0, 0, 0, 0)): Placed | null {
-  if (!isObj(v) || typeof v.frame !== 'string') return null
-  return { rect: toRect(v.rect, rect), frame: v.frame }
-}
-
-function toPlacedHover(v: unknown, rect?: Rect): PlacedHover | null {
-  const p = toPlaced(v, rect)
-  if (!p) return null
-  return { ...p, hover: isObj(v) ? toPlaced(v.hover, p.rect) : null }
-}
-
 /**
  * Normaliza o JSON do atlas dos quadros.
  * @param json conteúdo do `.json` (Aseprite Hash ou Array com `filename`)
  * @param jsonUrl caminho do `.json`, para resolver `meta.image`
  */
 export function parseFramesAtlas(json: unknown, jsonUrl: string): FramesAtlas {
-  const { image, sheet, frames, qp } = parseAtlasBase(json, jsonUrl)
   const S = FRAMES_SPEC
-  const size = toSize(qp.size, S.size)
+  const { qp, ...scene } = parseSceneAtlas(json, jsonUrl, S)
   const counter = obj(qp.counter)
   const arrows = obj(qp.arrows)
   const thumbs = obj(qp.thumbs)
@@ -113,7 +94,7 @@ export function parseFramesAtlas(json: unknown, jsonUrl: string): FramesAtlas {
   const paperFrames: Record<string, Placed> = {}
   for (const t of paperThemes) paperFrames[t] = toPlaced(rawPapers[t], paperRect) ?? { rect: paperRect, frame: `paper/${t}` }
 
-  const arrow = (dir: ArrowDir): PlacedHover => {
+  const arrow = (dir: Dir): PlacedHover => {
     const v = obj(arrows[dir])
     const rect = toRect(v.rect, S.arrows[dir].rect)
     const hover = toPlaced(v.hover, S.arrows[dir].hover) ?? { rect: S.arrows[dir].hover, frame: `arrow/${dir}/hover` }
@@ -143,16 +124,7 @@ export function parseFramesAtlas(json: unknown, jsonUrl: string): FramesAtlas {
   }
 
   return {
-    image,
-    sheet,
-    frames,
-    size,
-    crop: toRect(obj(qp.crops).full, R(0, 0, size.w, size.h)),
-    minScale: num(qp.minScale, S.minScale),
-    bleed: toSides(qp.bleed),
-    panelBackground: str(qp.panelBackground, S.panelBackground),
-    background: toDrawable(qp.background) ?? { rect: R(0, 0, size.w, size.h), day: 'bg/day', night: 'bg/night' },
-    backgroundBleed: isObj(qp.background) ? toDrawable(qp.background.bleed) : null,
+    ...scene,
     frame: toRect(obj(qp.frame).rect, S.frame),
     paper: { rect: paperRect, themes: paperThemes, frames: paperFrames },
     text: {
@@ -203,14 +175,6 @@ export function thumbArt(atlas: FramesAtlas, j: number, open: number, hot: boole
   return { frame: p.frame, rect: { ...p.rect, x: p.rect.x + o.x, y: p.rect.y + o.y } }
 }
 
-// ---------- Navegação ----------
-
-/** Próximo certificado (presa nas pontas, sem dar a volta). */
-export const stepAward = (current: number, dir: 1 | -1, total: number) => Math.min(Math.max(current + dir, 0), Math.max(total - 1, 0))
-
-/** Se a seta `dir` leva a outro certificado. */
-export const canStep = (current: number, dir: ArrowDir, total: number) => (dir === 'prev' ? current > 0 : current < total - 1)
-
 // ---------- Composição ----------
 
 export type FramesLayerRole = 'background' | 'paper' | 'thumb' | 'arrow'
@@ -235,7 +199,7 @@ export interface FramesComposeOptions {
   /** Miniatura em hover/foco. */
   hotThumb?: number | null
   /** Seta em hover/foco (só desenhada se navegar para algum lugar). */
-  hotArrow?: ArrowDir | null
+  hotArrow?: Dir | null
 }
 
 /**
@@ -246,13 +210,8 @@ export interface FramesComposeOptions {
  * pulados. Só o fundo muda à noite (o papel fica na poça de luz).
  */
 export function composeFrames(atlas: FramesAtlas, { count, open, night, dusk = false, hotThumb = null, hotArrow = null }: FramesComposeOptions): FramesLayer[] {
-  const layers: FramesLayer[] = []
-  const push = (l: FramesLayer) => {
-    if (atlas.frames[l.frame]) layers.push(l)
-  }
-  const pick = (d: Drawable) => pickPeriod(d, night, dusk)
-  const bgBleed = atlas.backgroundBleed && atlas.frames[pick(atlas.backgroundBleed)] ? atlas.backgroundBleed : null
-  push({ key: 'bg', role: 'background', frame: pick(bgBleed ?? atlas.background), dx: 0, dy: 0 })
+  const { layers, push } = layerList<FramesLayer>(atlas)
+  push({ key: 'bg', role: 'background', frame: backgroundFrame(atlas, night, dusk), dx: 0, dy: 0 })
   if (count > 0) push({ key: 'paper', role: 'paper', frame: atlas.paper.frames[paperTheme(atlas, open)].frame, dx: 0, dy: 0 })
 
   for (let j = 0; j < thumbCount(atlas, count); j++) {
@@ -268,7 +227,7 @@ export function composeFrames(atlas: FramesAtlas, { count, open, night, dusk = f
       hot: (cue && hotThumb === j) || undefined,
     })
   }
-  for (const dir of ['prev', 'next'] as const) {
+  for (const dir of DIRS) {
     if (!canStep(open, dir, count)) continue
     const a = atlas.arrows[dir]
     push({ key: `arrow:${dir}`, role: 'arrow', frame: a.frame, dx: 0, dy: 0, cue: true, hot: hotArrow === dir || undefined })
@@ -278,13 +237,10 @@ export function composeFrames(atlas: FramesAtlas, { count, open, night, dusk = f
 
 // ---------- Geometria da visão de perto (regra "cover", layout.ts) ----------
 
-/** Sangria sintética máxima (px de arte), igual à do caderno. */
-export const FRAMES_MAX_BLEED = 48
-
 /** Área que precisa ficar inteira visível: moldura, plaquinha, setas (hover) e todas as vagas. */
 export function framesContentRect(atlas: FramesAtlas): Rect {
   const rects: Rect[] = [atlas.frame, atlas.counter.plaque]
-  for (const dir of ['prev', 'next'] as const) {
+  for (const dir of DIRS) {
     const a = atlas.arrows[dir]
     rects.push(a.rect)
     if (a.hover) rects.push(a.hover.rect)
@@ -302,14 +258,4 @@ export function framesContentRect(atlas: FramesAtlas): Rect {
 }
 
 /** Geometria para `pickCloseupLayout`. */
-export function framesGeometry(atlas: FramesAtlas): CloseupGeometry {
-  return {
-    size: atlas.size,
-    contentRect: framesContentRect(atlas),
-    crops: { full: atlas.crop },
-    minContent: { w: 0, h: 0 },
-    minScale: atlas.minScale,
-    bleed: atlas.bleed,
-    maxBleed: FRAMES_MAX_BLEED,
-  }
-}
+export const framesGeometry = (atlas: FramesAtlas): CloseupGeometry => sceneGeometry(atlas, framesContentRect(atlas))

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getContent } from '@/content'
-import { useViewportSize } from '@/ui/closeup/hooks'
-import { HUD_BAND, pickCloseupLayout } from '@/ui/closeup/layout'
-import { useNightAtOpen } from '@/ui/closeup/useNightAtOpen'
+import { ATLASES } from '@/ui/closeup/atlases'
+import { cycleStep, type Step } from '@/ui/closeup/nav'
 import { shelfGeometry } from '@/ui/closeup/shelfAtlas'
-import { useShelfAtlas } from '@/ui/closeup/useShelfAtlas'
+import { useCloseupScene } from '@/ui/closeup/useCloseupScene'
 import type { ShelfModel } from './bookshelf/model'
 import { ShelfScene } from './bookshelf/ShelfScene'
 import { ShelfText } from './bookshelf/ShelfText'
-import { cycleStep, type Skills } from './bookshelf/skills'
+import type { Skills } from './bookshelf/skills'
+import { LiveMessage, PanelLoading } from './chrome'
 import { toLocale } from './locale'
 import type { PanelProps } from './types'
 
@@ -23,21 +23,15 @@ export function BookshelfPanel({ titleId, onClose }: PanelProps) {
   const skills = content.skills as Skills
   const projects = content.projects as ShelfModel['projects']
 
-  const atlasState = useShelfAtlas()
-  const atlas = atlasState.status === 'ready' ? atlasState.atlas : null
-  const vp = useViewportSize()
-  const { night, dusk } = useNightAtOpen()
+  // Mesma regra da visão de perto do computador (cover, layout.ts): a ilustração cobre a janela
+  // em escala inteira ≥ minScale (3), com os destaques e a base dos itens fora da faixa do HUD;
+  // sem escala possível (celular, tablet em retrato), modo texto em tela cheia.
+  const { loading, atlas, night, dusk, layout } = useCloseupScene(ATLASES.bookshelf, shelfGeometry)
+  const sceneMode = layout !== null
 
   const [open, setOpen] = useState<string>(() => atlas?.defaultOpen ?? 'languages')
   const [pages, setPages] = useState<Record<string, number>>({})
   const [message, setMessage] = useState('')
-
-  // Mesma regra da visão de perto do computador (cover, layout.ts): a ilustração cobre a janela
-  // em escala inteira ≥ minScale (3), com os destaques e a base dos itens fora da faixa do HUD;
-  // sem escala possível (celular, tablet em retrato), modo texto em tela cheia.
-  const geometry = useMemo(() => (atlas ? shelfGeometry(atlas) : null), [atlas])
-  const layout = geometry ? pickCloseupLayout(vp.w, vp.h, geometry, HUD_BAND) : null
-  const sceneMode = layout !== null && layout.mode === 'cover'
 
   // Foco no destaque a cada troca de item (o botão clicado some da tábua) e ao pular pelo
   // sumário (a linha clicada desmonta). Na abertura: na cena, o livro; no modo texto, o foco
@@ -71,7 +65,7 @@ export function BookshelfPanel({ titleId, onClose }: PanelProps) {
   }, [])
 
   const stepHobby = useCallback(
-    (dir: 1 | -1) => {
+    (dir: Step) => {
       const next = cycleStep(hobbyCycle, open, dir)
       setOpen(next)
       setMessage(t('bookshelf.hobbyOf', { name: hobbyName(next), n: hobbyCycle.indexOf(next) + 1, total: hobbyCycle.length }))
@@ -85,14 +79,7 @@ export function BookshelfPanel({ titleId, onClose }: PanelProps) {
     setMessage(announce)
   }, [])
 
-  if (atlasState.status === 'loading') {
-    return (
-      <div className="panel shelf-loading" role="status">
-        <h2 id={titleId}>{t('titles.bookshelf')}</h2>
-        <p>{t('panel.loading')}</p>
-      </div>
-    )
-  }
+  if (loading) return <PanelLoading titleId={titleId} title={t('titles.bookshelf')} />
 
   const model: ShelfModel = {
     atlas,
@@ -111,17 +98,14 @@ export function BookshelfPanel({ titleId, onClose }: PanelProps) {
     onClose,
   }
 
-
   return (
     <>
-      {sceneMode && layout && atlas ? (
+      {layout && atlas ? (
         <ShelfScene model={model} atlas={atlas} layout={layout} focusTarget={setHighlight} />
       ) : (
         <ShelfText model={model} focusTarget={setHighlight} />
       )}
-      <div className="visually-hidden" aria-live="polite">
-        {message}
-      </div>
+      <LiveMessage message={message} />
     </>
   )
 }

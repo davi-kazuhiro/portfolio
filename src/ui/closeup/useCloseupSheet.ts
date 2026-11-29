@@ -1,20 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { InteractableId } from '@/game/objects/registry'
-import { parseCloseupSheet, parseOverlay, resolveSibling, type CloseupSheet, type Overlay } from './sheet'
+import { probeImage } from './atlasLoader'
 import { CLOSEUPS } from './closeups'
+import { resolveSibling } from './json'
+import { parseCloseupSheet, parseOverlay, type CloseupSheet, type Overlay } from './sheet'
 import { standinCloseupSheet } from './standin'
 
 const cache = new Map<string, Promise<CloseupSheet>>()
 // Já carregados: o hook devolve na primeira renderização (permite animar o boot na abertura).
 const resolved = new Map<string, CloseupSheet>()
-
-const probeImage = (src: string) =>
-  new Promise<boolean>((resolve) => {
-    const img = new Image()
-    img.onload = () => resolve(true)
-    img.onerror = () => resolve(false)
-    img.src = src
-  })
 
 // Vapor da caneca (`meta.quartoPixel.steam`): opcional; sem ele a cena fica parada.
 async function loadOverlay(json: unknown, jsonUrl: string): Promise<Overlay | undefined> {

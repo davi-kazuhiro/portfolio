@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { bleedStrips } from '@/ui/closeup/bleed'
 import { HUD_BAND, pickCloseupLayout, screenFontSize, type CloseupGeometry, type CloseupLayout } from '@/ui/closeup/layout'
-import { bootSequence, parseCloseupSheet, parseOverlay, resolveSibling, SPEC, toRect, type CloseupSheet } from '@/ui/closeup/sheet'
+import { resolveSibling, toRect } from '@/ui/closeup/json'
+import { bootSequence, parseCloseupSheet, parseOverlay, SPEC, type CloseupSheet } from '@/ui/closeup/sheet'
 import computerJson from '../public/assets/ui/closeup-computer.json'
 import steamJson from '../public/assets/ui/closeup-computer-steam.json'
 

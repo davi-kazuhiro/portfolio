@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react'
+import { useTranslation } from 'react-i18next'
 
 // Ícones do HUD em pixel art, desenhados em grade (# = pixel aceso) e pintados com a cor do
 // texto do botão (`currentColor`): seguem o hover/foco do .pixel-btn sem CSS extra.
@@ -94,9 +95,14 @@ export function PixelIcon({ name }: { name: IconName }) {
   )
 }
 
+type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'children'>
+
+/** Lado em que a dica encosta (o botão fica num canto da tela). */
+export type TipAlign = 'left' | 'center' | 'right'
+
 /**
  * Botão só com ícone. `tip` aparece numa dica no hover (mouse) e no foco por teclado;
- * `label` é o nome acessível. `tipAlign` = lado em que a dica encosta (o botão está num canto).
+ * `label` é o nome acessível.
  */
 export function IconButton({
   icon,
@@ -105,12 +111,7 @@ export function IconButton({
   tipAlign = 'center',
   className = '',
   ...rest
-}: {
-  icon: IconName
-  label: string
-  tip: string
-  tipAlign?: 'left' | 'center' | 'right'
-} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'children'>) {
+}: { icon: IconName; label: string; tip: string; tipAlign?: TipAlign } & ButtonProps) {
   return (
     <button
       type="button"
@@ -122,4 +123,10 @@ export function IconButton({
       <PixelIcon name={icon} />
     </button>
   )
+}
+
+/** X de fechar das visões de perto e dos painéis: nome acessível "Fechar (Esc)", dica "Esc". */
+export function CloseButton({ tipAlign = 'left', ...rest }: { tipAlign?: TipAlign } & ButtonProps) {
+  const { t } = useTranslation()
+  return <IconButton icon="close" label={t('hud.close')} tip={t('hud.closeTip')} tipAlign={tipAlign} {...rest} />
 }

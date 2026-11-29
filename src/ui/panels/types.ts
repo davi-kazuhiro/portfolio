@@ -5,3 +5,12 @@ export interface PanelProps {
   /** Fecha o painel: store + EventBus('panel-closed') + devolução de foco. */
   onClose: () => void
 }
+
+/** Estado comum à ilustração (`*Scene`) e ao modo texto (`*Text`) de um painel-cena. */
+export interface CloseupModel<A> extends PanelProps {
+  /** null = sem atlas (modo texto sem sprites). */
+  atlas: A | null
+  night: boolean
+  /** Entardecer: fundo em `dusk` (dia × tint-dusk). */
+  dusk: boolean
+}

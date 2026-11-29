@@ -1,7 +1,7 @@
 // Contas puras da câmera (sem Phaser), para poderem ser testadas isoladamente.
 // Tamanhos de tela em px do jogo (= px CSS com DPR inteiro, px do aparelho com DPR fracionário,
 // ver deviceScale.ts). `max` = zoom máximo nessa unidade (MAX_ZOOM em px CSS, `maxZoomFor(k)`).
-import { gameToCss } from './deviceScale'
+import { pointToCss } from './deviceScale'
 
 export interface Rect {
   x: number
@@ -102,13 +102,15 @@ export function snapCenter(c: number, view: number, zoom: number): number {
   return (Math.round(c * zoom - view / 2) + view / 2) / zoom
 }
 
-// Meio do topo de um retângulo do mundo, em px CSS relativos ao canvas. `worldView` é o retângulo
+// Posição na tela (px CSS inteiros, relativos ao canvas) de um ponto do mundo. `worldView` é o canto
 // do mundo visível na câmera; `k` = px do jogo por px CSS (deviceScale.ts).
+export function worldToScreen(p: { x: number; y: number }, worldView: { x: number; y: number }, zoom: number, k = 1) {
+  return pointToCss({ x: (p.x - worldView.x) * zoom, y: (p.y - worldView.y) * zoom }, k)
+}
+
+// Meio do topo de um retângulo do mundo na tela (âncora das dicas e das setas do tutorial).
 export function topCenterOnScreen(rect: Rect, worldView: { x: number; y: number }, zoom: number, k = 1) {
-  return {
-    x: Math.round(gameToCss((rect.x + rect.width / 2 - worldView.x) * zoom, k)),
-    y: Math.round(gameToCss((rect.y - worldView.y) * zoom, k)),
-  }
+  return worldToScreen({ x: rect.x + rect.width / 2, y: rect.y }, worldView, zoom, k)
 }
 
 // Objeto aceso no quarto: o hover do ponteiro vence o foco do menu de teclado.

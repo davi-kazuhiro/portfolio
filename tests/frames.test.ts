@@ -2,18 +2,17 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { getContent } from '@/content'
 import {
-  canStep,
   composeFrames,
   paperTheme,
   framesGeometry,
   parseFramesAtlas,
-  stepAward,
   thumbArt,
   thumbCount,
   thumbSlotRect,
   thumbStyle,
 } from '@/ui/closeup/framesAtlas'
 import { HUD_BAND, pickCloseupLayout } from '@/ui/closeup/layout'
+import { canStep, stepIndex } from '@/ui/closeup/nav'
 import { certificateHref } from '@/ui/panels/frames/awards'
 
 const JSON_URL = 'assets/ui/closeup-frames.json'
@@ -99,11 +98,11 @@ describe('miniaturas', () => {
 
 describe('navegação', () => {
   it('presa nas pontas (não dá a volta)', () => {
-    expect(stepAward(0, -1, 5)).toBe(0)
-    expect(stepAward(0, 1, 5)).toBe(1)
-    expect(stepAward(4, 1, 5)).toBe(4)
-    expect(stepAward(3, -1, 5)).toBe(2)
-    expect(stepAward(0, 1, 0)).toBe(0)
+    expect(stepIndex(0, -1, 5)).toBe(0)
+    expect(stepIndex(0, 1, 5)).toBe(1)
+    expect(stepIndex(4, 1, 5)).toBe(4)
+    expect(stepIndex(3, -1, 5)).toBe(2)
+    expect(stepIndex(0, 1, 0)).toBe(0)
     expect(canStep(0, 'prev', 5)).toBe(false)
     expect(canStep(4, 'next', 5)).toBe(false)
     expect(canStep(2, 'next', 5)).toBe(true)

@@ -1,12 +1,11 @@
-import { useRef, type CSSProperties, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSwipe } from '@/ui/closeup/useSwipe'
-import { isCurrent, tabKeyTarget } from './experience'
-import type { JournalModel } from './model'
+import { onArrowKeys, useRovingTabs, useSwipe } from '@/ui/closeup/interaction'
+import type { CssVars } from '@/ui/closeup/spriteStyle'
+import { Pager, TextHeader } from '../chrome'
+import { isCurrent } from './experience'
 import { tabAriaLabel } from './labels'
+import type { JournalModel } from './model'
 import { Checklist, EducationSide, ExperienceHead } from './pages'
-
-type CssVars = CSSProperties & Record<`--${string}`, string>
 
 /** Escala dos ícones e das caixinhas no modo texto (7×7 → 14 px). */
 const ICON_K = 2
@@ -15,51 +14,26 @@ const ICON_K = 2
 // mesmas informações; ordem de Tab = Fechar → abas → experiência → anterior/próxima.
 export function JournalText({ model }: { model: JournalModel }) {
   const { t } = useTranslation()
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const { pages, page, atlas } = model
   const total = pages.length
   const cur = pages[page]
   const swipe = useSwipe(model.turn)
-
-  const onTabKey = (e: KeyboardEvent, j: number) => {
-    const next = tabKeyTarget(e.key, j, total)
-    if (next === null) return
-    e.preventDefault()
-    model.goTo(next)
-    tabRefs.current[next]?.focus()
-  }
-  const onPanelKey = (e: KeyboardEvent) => {
-    if (e.target !== e.currentTarget) return
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault()
-      model.turn(e.key === 'ArrowLeft' ? -1 : 1)
-    }
-  }
-  const pageLabel = t('journal.pageOf', { current: page + 1, total: Math.max(total, 1) })
+  const tabs = useRovingTabs(total, model.goTo)
   const ink = (cur && atlas?.types[cur.type]?.ink) || undefined
+  const style: CssVars = {
+    ...(atlas ? { background: atlas.panelBackground, '--ink-title': atlas.textInk.title, '--ink-body': atlas.textInk.body } : {}),
+    ...(ink ? { '--ink-type': ink } : {}),
+  }
 
   return (
-    <div
-      className="shelf-text journal-text"
-      style={{
-        ...(atlas ? { background: atlas.panelBackground, '--ink-title': atlas.textInk.title, '--ink-body': atlas.textInk.body } : {}),
-        ...(ink ? { '--ink-type': ink } : {}),
-      }}
-    >
-      <header className="shelf-text__header">
-        <h2 id={model.titleId}>{t('journal.title')}</h2>
-        <button type="button" className="pixel-btn" onClick={model.onClose}>
-          {t('hud.close')}
-        </button>
-      </header>
+    <div className="shelf-text journal-text" style={style}>
+      <TextHeader model={model} title={t('journal.title')} />
       {total > 0 && (
         <div role="tablist" aria-label={t('journal.tabsLabel')} className="shelf-text__nav journal-text__tabs">
           {pages.map((p, j) => (
             <button
               key={p.id}
-              ref={(el) => {
-                tabRefs.current[j] = el
-              }}
+              ref={tabs.tabRef(j)}
               type="button"
               role="tab"
               id={`journal-tab-${j}`}
@@ -70,7 +44,7 @@ export function JournalText({ model }: { model: JournalModel }) {
               className={`shelf-text__tab journal-text__tab journal-text__tab--${p.type}`}
               style={atlas?.types[p.type] ? ({ '--tab': atlas.types[p.type].tab } as CssVars) : undefined}
               onClick={() => model.goTo(j)}
-              onKeyDown={(ev) => onTabKey(ev, j)}
+              onKeyDown={(ev) => tabs.onTabKey(ev, j)}
             >
               <span className="journal-text__swatch" aria-hidden="true" />
               {t(`journal.type.${p.type}`)}
@@ -86,7 +60,7 @@ export function JournalText({ model }: { model: JournalModel }) {
             aria-labelledby={`journal-tab-${page}`}
             tabIndex={0}
             className="shelf-text__section journal-text__panel"
-            onKeyDown={onPanelKey}
+            onKeyDown={onArrowKeys(model.turn, true)}
             {...swipe}
           >
             {cur.kind === 'experience' ? (
@@ -98,17 +72,14 @@ export function JournalText({ model }: { model: JournalModel }) {
               cur.items.map((ed) => <EducationSide key={ed.id} ed={ed} atlas={atlas} k={ICON_K} />)
             )}
             {total > 1 && (
-              <div className="shelf-text__pager">
-                <button type="button" className="pixel-btn" aria-disabled={page === 0} onClick={() => model.turn(-1)}>
-                  <span aria-hidden="true">‹ </span>
-                  {t('journal.prevPage')}
-                </button>
-                <span>{pageLabel}</span>
-                <button type="button" className="pixel-btn" aria-disabled={page === total - 1} onClick={() => model.turn(1)}>
-                  {t('journal.nextPage')}
-                  <span aria-hidden="true"> ›</span>
-                </button>
-              </div>
+              <Pager
+                prevLabel={t('journal.prevPage')}
+                nextLabel={t('journal.nextPage')}
+                status={t('journal.pageOf', { current: page + 1, total })}
+                onStep={model.turn}
+                atStart={page === 0}
+                atEnd={page === total - 1}
+              />
             )}
           </section>
         ) : (

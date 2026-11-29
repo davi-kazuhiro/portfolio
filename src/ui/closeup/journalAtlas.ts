@@ -2,54 +2,39 @@
 // Frames recortados com a posição na ilustração em `spriteSourceSize`; composição, rects e
 // cores em `meta.quartoPixel`. Tudo aqui é puro e testável.
 import {
-  isObj,
-  num,
-  obj,
-  parseAtlasBase,
-  pickPeriod,
-  R,
-  str,
-  toDrawable,
-  toSize,
+  backgroundFrame,
+  layerList,
+  parseSceneAtlas,
+  sceneGeometry,
+  toPlaced,
+  toPlacedHover,
   type CueFlags,
-  type Drawable,
-  type SpriteAtlas,
+  type Placed,
+  type PlacedHover,
+  type SceneAtlas,
 } from './atlas'
-import { unionRect, type CloseupGeometry, type Rect, type Sides } from './layout'
-import { toRect, toSides } from './sheet'
+import { num, obj, R, str, strMap, toRect, toSize } from './json'
+import { unionRect, type CloseupGeometry, type Rect } from './layout'
+import { DIRS, type Dir } from './nav'
 
 /** Estado de uma aba: experiências passadas à esquerda; a aberta e as seguintes à direita. */
 export type TabState = 'left' | 'right-active' | 'right'
 export const TAB_STATES: readonly TabState[] = ['right', 'right-active', 'left']
 
-/** Frame posicionado na ilustração (no slot 0, para as abas). */
-export interface Placed {
-  rect: Rect
-  frame: string
-}
-
-export interface TabArt extends Placed {
-  hover: Placed | null
-}
+/** Aba (rect e frame no slot 0) ou canto de virar a página, com o hover. */
+export type TabArt = PlacedHover
 
 export interface TypeStyle {
   tab: string
   ink: string
 }
 
-export interface JournalAtlas extends SpriteAtlas {
-  size: { w: number; h: number }
-  crop: Rect
-  minScale: number
-  bleed: Sides
-  panelBackground: string
-  background: Drawable
-  backgroundBleed: Drawable | null
+export interface JournalAtlas extends SceneAtlas {
   book: Placed & { cover: Rect; pages: [Rect, Rect] }
   content: { left: Rect; right: Rect }
   ruling: { y0: number; pitch: number; lineBoxTop: number; linesPerPage: number }
   stamp: { rect: Rect; frames: Record<string, Placed> }
-  pageTurn: { prev: TabArt; next: TabArt }
+  pageTurn: Record<Dir, TabArt>
   tabs: {
     slots: number
     pitch: number
@@ -85,32 +70,14 @@ export const JOURNAL_SPEC = {
   textInk: { title: '#2f2c3a', body: '#1f4a5c' },
 } as const
 
-function toPlaced(v: unknown, rect: Rect = R(0, 0, 0, 0)): Placed | null {
-  if (!isObj(v) || typeof v.frame !== 'string') return null
-  return { rect: toRect(v.rect, rect), frame: v.frame }
-}
-
-function toTabArt(v: unknown, rect?: Rect): TabArt | null {
-  const p = toPlaced(v, rect)
-  if (!p) return null
-  return { ...p, hover: isObj(v) ? toPlaced(v.hover, p.rect) : null }
-}
-
-const strMap = (v: unknown): Record<string, string> => {
-  const out: Record<string, string> = {}
-  for (const [k, val] of Object.entries(obj(v))) if (typeof val === 'string') out[k] = val
-  return out
-}
-
 /**
  * Normaliza o JSON do atlas do caderno.
  * @param json conteúdo do `.json` (Aseprite Hash ou Array com `filename`)
  * @param jsonUrl caminho do `.json`, para resolver `meta.image`
  */
 export function parseJournalAtlas(json: unknown, jsonUrl: string): JournalAtlas {
-  const { image, sheet, frames, qp } = parseAtlasBase(json, jsonUrl)
   const S = JOURNAL_SPEC
-  const size = toSize(qp.size, S.size)
+  const { qp, ...scene } = parseSceneAtlas(json, jsonUrl, S)
   const book = obj(qp.book)
   const pages = Array.isArray(book.pages) ? book.pages : []
   const content = obj(qp.content)
@@ -129,7 +96,7 @@ export function parseJournalAtlas(json: unknown, jsonUrl: string): JournalAtlas 
     if (p) stampFrames[type] = p
   }
 
-  const corner = (dir: 'prev' | 'next'): TabArt => {
+  const corner = (dir: Dir): TabArt => {
     const v = obj(pageTurn[dir])
     const rect = toRect(v.rect, S.pageTurn[dir])
     const normal = str(v.normal, `page-turn/${dir}`)
@@ -143,7 +110,7 @@ export function parseJournalAtlas(json: unknown, jsonUrl: string): JournalAtlas 
     const v = obj(statesRaw[st])
     const types: Record<string, TabArt> = {}
     for (const [type, t] of Object.entries(obj(v.types))) {
-      const art = toTabArt(t)
+      const art = toPlacedHover(t)
       if (art) types[type] = art
     }
     states[st] = { shadow: toPlaced(v.shadow), types }
@@ -158,16 +125,7 @@ export function parseJournalAtlas(json: unknown, jsonUrl: string): JournalAtlas 
   const at = Array.isArray(checklist.at) ? checklist.at : []
 
   return {
-    image,
-    sheet,
-    frames,
-    size,
-    crop: toRect(obj(qp.crops).full, R(0, 0, size.w, size.h)),
-    minScale: num(qp.minScale, S.minScale),
-    bleed: toSides(qp.bleed),
-    panelBackground: str(qp.panelBackground, S.panelBackground),
-    background: toDrawable(qp.background) ?? { rect: R(0, 0, size.w, size.h), day: 'bg/day', night: 'bg/night' },
-    backgroundBleed: isObj(qp.background) ? toDrawable(qp.background.bleed) : null,
+    ...scene,
     book: {
       rect: toRect(book.rect, S.book),
       frame: str(book.frame, 'book'),
@@ -253,9 +211,9 @@ export interface JournalComposeOptions {
   /** Aba (índice) em hover/foco. */
   hotTab?: number | null
   /** Canto em hover/foco. */
-  hotCorner?: 'prev' | 'next' | null
+  hotCorner?: Dir | null
   /** Cantos que viram a página (ganham o anel de clicável). */
-  turnable?: { prev: boolean; next: boolean }
+  turnable?: Record<Dir, boolean>
 }
 
 /**
@@ -269,13 +227,8 @@ export function composeJournal(
   atlas: JournalAtlas,
   { types, open, night, dusk = false, hotTab = null, hotCorner = null, turnable = { prev: false, next: false } }: JournalComposeOptions,
 ): JournalLayer[] {
-  const layers: JournalLayer[] = []
-  const push = (l: JournalLayer) => {
-    if (atlas.frames[l.frame]) layers.push(l)
-  }
-  const pick = (d: Drawable) => pickPeriod(d, night, dusk)
-  const bgBleed = atlas.backgroundBleed && atlas.frames[pick(atlas.backgroundBleed)] ? atlas.backgroundBleed : null
-  push({ key: 'bg', role: 'background', frame: pick(bgBleed ?? atlas.background), dy: 0 })
+  const { layers, push } = layerList<JournalLayer>(atlas)
+  push({ key: 'bg', role: 'background', frame: backgroundFrame(atlas, night, dusk), dy: 0 })
 
   const n = Math.min(types.length, atlas.tabs.slots)
   for (let j = 0; j < n; j++) {
@@ -291,7 +244,7 @@ export function composeJournal(
   }
   const stamp = types[open] !== undefined ? atlas.stamp.frames[types[open]] : undefined
   if (stamp) push({ key: 'stamp', role: 'stamp', frame: stamp.frame, dy: 0 })
-  for (const dir of ['prev', 'next'] as const) {
+  for (const dir of DIRS) {
     if (!turnable[dir]) continue
     const c = atlas.pageTurn[dir]
     push({ key: `corner:${dir}`, role: 'corner', frame: c.frame, dy: 0, cue: true, ringOnly: true, hot: hotCorner === dir || undefined })
@@ -300,9 +253,6 @@ export function composeJournal(
 }
 
 // ---------- Geometria da visão de perto (regra "cover", layout.ts) ----------
-
-/** Sangria sintética máxima (px de arte): igual à da prateleira (tampo e parede esticados). */
-export const JOURNAL_MAX_BLEED = 48
 
 /**
  * Área que precisa ficar inteira visível: o caderno e todos os slots de aba dos dois lados
@@ -323,14 +273,4 @@ export function journalContentRect(atlas: JournalAtlas): Rect {
 }
 
 /** Geometria para `pickCloseupLayout`. */
-export function journalGeometry(atlas: JournalAtlas): CloseupGeometry {
-  return {
-    size: atlas.size,
-    contentRect: journalContentRect(atlas),
-    crops: { full: atlas.crop },
-    minContent: { w: 0, h: 0 },
-    minScale: atlas.minScale,
-    bleed: atlas.bleed,
-    maxBleed: JOURNAL_MAX_BLEED,
-  }
-}
+export const journalGeometry = (atlas: JournalAtlas): CloseupGeometry => sceneGeometry(atlas, journalContentRect(atlas))

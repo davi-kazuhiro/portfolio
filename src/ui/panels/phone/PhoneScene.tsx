@@ -1,87 +1,55 @@
-import { useEffect, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { CloseupLayout } from '@/ui/closeup/layout'
-import { composePhone, PHONE_SPEC, type PhoneAppId, type PhoneAtlas, type ResumeLang } from '@/ui/closeup/phoneAtlas'
 import { CuedSprite } from '@/ui/closeup/CueRing'
-import { frameBackground, place } from '@/ui/closeup/spriteStyle'
-import { sceneFontSize } from '../bookshelf/skills'
+import { useHot } from '@/ui/closeup/interaction'
+import type { CloseupLayout, Rect } from '@/ui/closeup/layout'
+import { composePhone, PHONE_SPEC, type PhoneAppId, type PhoneAtlas, type ResumeLang } from '@/ui/closeup/phoneAtlas'
+import { frameBackground, place, sceneViewStyle } from '@/ui/closeup/spriteStyle'
+import { SceneHeader } from '../chrome'
 import { externalProps, resumeNote } from './contact'
-import type { PhoneModel } from './model'
-import { RESUME_NOTE_ID } from './model'
-import { ResumeButton, type HotHandlers } from './ResumeButton'
+import { RESUME_NOTE_ID, type PhoneModel } from './model'
+import { ResumeButton } from './ResumeButton'
 
-type CssVars = CSSProperties & Record<`--${string}`, string>
 type Hot = PhoneAppId | `cv:${ResumeLang}`
-
-/** Foco vindo do teclado (não de clique): só ele acende o anel de hover. */
-const isFocusVisible = (el: Element) => {
-  try {
-    return el.matches(':focus-visible')
-  } catch {
-    return true
-  }
-}
 
 // Ilustração do celular em escala inteira cobrindo a janela (regra cover): camadas do atlas na
 // ordem da spec, e o DOM (nome, cargos, cidade, rótulos, botões) nos slots da tela.
 export function PhoneScene({ model, atlas, layout }: { model: PhoneModel; atlas: PhoneAtlas; layout: CloseupLayout }) {
   const { t } = useTranslation()
-  const [hover, setHover] = useState<Hot | null>(null)
-  const [focus, setFocus] = useState<Hot | null>(null)
+  // Foco vindo do teclado (não de clique): só ele acende o anel, como o hover.
+  const { hot, bind } = useHot<Hot>({ keyboardOnly: true })
   const firstRef = useRef<HTMLAnchorElement>(null)
 
   const s = layout.scale
-  const origin = { x: layout.crop.x, y: layout.crop.y }
+  const origin = layout.crop
   const { profile, links, resumes } = model
   const available = { pt: false, en: false }
   for (const r of resumes) available[r.lang] = r.href !== null
   const note = resumeNote(resumes)
 
-  const layers = composePhone(atlas, { night: model.night, dusk: model.dusk, hot: hover ?? focus, resume: available })
+  const layers = composePhone(atlas, { night: model.night, dusk: model.dusk, hot, resume: available })
 
   // Foco inicial no primeiro botão (e-mail): Tab segue LinkedIn, GitHub, PT, EN, Fechar.
   useEffect(() => {
     firstRef.current?.focus()
   }, [])
 
-  const hotHandlers = (id: Hot, canHover = true): HotHandlers => ({
-    onMouseEnter: canHover ? () => setHover(id) : undefined,
-    onMouseLeave: canHover ? () => setHover((h) => (h === id ? null : h)) : undefined,
-    onFocus: (e: FocusEvent<HTMLElement>) => {
-      if (isFocusVisible(e.currentTarget)) setFocus(id)
-    },
-    onBlur: () => setFocus((f) => (f === id ? null : f)),
-  })
-
   const { slots, textInk } = atlas
-  const lineH = slots.roleLineHeight * s
-  const viewStyle: CssVars = {
-    ...place(layout.crop, s, origin),
-    left: layout.view.x,
-    top: layout.view.y,
-    fontSize: sceneFontSize(s),
-    '--px': `${s}px`,
+  const viewStyle = sceneViewStyle(layout, {
     '--ink-name': textInk.name,
     '--ink-body': textInk.body,
     '--ink-label': textInk.label,
     '--ink-cv-label': textInk.cvLabel,
     '--ink-cv': textInk.cv,
     '--ink-cv-disabled': textInk.cvDisabled,
-  }
-  const slot = (r: PhoneAtlas['content']): CSSProperties => ({ ...place(r, s, origin), lineHeight: `${r.h * s}px` })
+  })
+  /** Texto de uma linha no slot `r` (line-height = altura do slot), relativo a `o`. */
+  const slot = (r: Rect, o: { x: number; y: number } = origin): CSSProperties => ({ ...place(r, s, o), lineHeight: `${r.h * s}px` })
   const pin = atlas.frames[atlas.icons.pin.frame]
-  const roles = profile.roles.slice(0, slots.roleLines)
-  const labelOf = (app: PhoneAppId) => atlas.apps.ids.indexOf(app)
 
   return (
     <div className="phone">
-      {/* Título visível da visão de perto (A2): sem fundo, no topo, centralizado. */}
-      <h2 id={model.titleId} className="closeup-title">
-        {t('titles.phone')}
-      </h2>
-      <button type="button" className="pixel-btn shelf__close" onClick={model.onClose}>
-        {t('hud.close')}
-      </button>
+      <SceneHeader model={model} title={t('titles.phone')} />
       <div className="phone__view" style={viewStyle}>
         {layers.map((l) => (
           <CuedSprite key={l.key} atlas={atlas} frame={l.frame} dx={l.dx} s={s} crop={layout.crop} bleed={layout.bleed} cue={l.cue} hot={l.hot} cueEdge={l.cueEdge} />
@@ -91,8 +59,8 @@ export function PhoneScene({ model, atlas, layout }: { model: PhoneModel; atlas:
         <p className="phone__name" style={slot(slots.name)}>
           {profile.name}
         </p>
-        <ul className="phone__roles" style={{ ...place(slots.roles, s, origin), lineHeight: `${lineH}px` }}>
-          {roles.map((r) => (
+        <ul className="phone__roles" style={{ ...place(slots.roles, s, origin), lineHeight: `${slots.roleLineHeight * s}px` }}>
+          {profile.roles.slice(0, slots.roleLines).map((r) => (
             <li key={r}>{r}</li>
           ))}
         </ul>
@@ -105,8 +73,7 @@ export function PhoneScene({ model, atlas, layout }: { model: PhoneModel; atlas:
           {links.map((link, i) => {
             const art = atlas.apps.items[link.app]
             if (!art) return null
-            const n = labelOf(link.app)
-            const label = slots.labels[n]
+            const label = slots.labels[atlas.apps.ids.indexOf(link.app)]
             return (
               <li key={link.app}>
                 <a
@@ -116,7 +83,7 @@ export function PhoneScene({ model, atlas, layout }: { model: PhoneModel; atlas:
                   style={place(art.rect, s, origin)}
                   aria-label={t(`phone.aria.${link.service}`)}
                   {...(link.external ? externalProps : {})}
-                  {...hotHandlers(link.app)}
+                  {...bind(link.app)}
                 />
                 {label && (
                   <span className="phone__label" aria-hidden="true" style={slot(label)}>
@@ -133,17 +100,16 @@ export function PhoneScene({ model, atlas, layout }: { model: PhoneModel; atlas:
         </p>
         <ul className="phone__cvs" aria-labelledby="phone-cv-label">
           {resumes.map((r) => {
-            const art = atlas.cv.items[r.lang]
             const disabled = r.href === null
             return (
               <li key={r.lang}>
                 <ResumeButton
                   resume={r}
                   className={`phone__hit phone__cv${disabled ? ' phone__cv--disabled' : ''}`}
-                  style={place(art.rect, s, origin)}
-                  hot={hotHandlers(`cv:${r.lang}`, !disabled || atlas.cv.disabledHasHover)}
+                  style={place(atlas.cv.items[r.lang].rect, s, origin)}
+                  hot={bind(`cv:${r.lang}`, !disabled || atlas.cv.disabledHasHover)}
                 >
-                  <span className="phone__cv-text" aria-hidden="true" style={{ ...place(atlas.cv.textRect, s), lineHeight: `${atlas.cv.textRect.h * s}px` }}>
+                  <span className="phone__cv-text" aria-hidden="true" style={slot(atlas.cv.textRect, { x: 0, y: 0 })}>
                     {t(r.lang === 'pt' ? 'phone.resumePt' : 'phone.resumeEn')}
                   </span>
                 </ResumeButton>

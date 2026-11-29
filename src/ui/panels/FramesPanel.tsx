@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getContent } from '@/content'
-import { framesGeometry, stepAward } from '@/ui/closeup/framesAtlas'
-import { useViewportSize } from '@/ui/closeup/hooks'
-import { HUD_BAND, pickCloseupLayout } from '@/ui/closeup/layout'
-import { useFramesAtlas } from '@/ui/closeup/useFramesAtlas'
-import { useNightAtOpen } from '@/ui/closeup/useNightAtOpen'
+import { ATLASES } from '@/ui/closeup/atlases'
+import { framesGeometry } from '@/ui/closeup/framesAtlas'
+import { useListNav } from '@/ui/closeup/interaction'
+import { useCloseupScene } from '@/ui/closeup/useCloseupScene'
+import { LiveMessage, PanelLoading } from './chrome'
 import { FramesScene } from './frames/FramesScene'
 import { FramesText } from './frames/FramesText'
 import type { FramesModel } from './frames/model'
@@ -18,55 +18,23 @@ import type { PanelProps } from './types'
 export function FramesPanel({ titleId, onClose }: PanelProps) {
   const { t, i18n } = useTranslation()
   const awards = getContent(toLocale(i18n.language)).awards
+  const { loading, atlas, night, dusk, layout } = useCloseupScene(ATLASES.frames, framesGeometry)
 
-  const atlasState = useFramesAtlas()
-  const atlas = atlasState.status === 'ready' ? atlasState.atlas : null
-  const vp = useViewportSize()
-  const { night, dusk } = useNightAtOpen()
-
-  const [rawOpen, setOpen] = useState(0)
-  const [message, setMessage] = useState('')
   const total = awards.length
-  const open = Math.min(rawOpen, Math.max(total - 1, 0))
-
-  const geometry = useMemo(() => (atlas ? framesGeometry(atlas) : null), [atlas])
-  const layout = geometry ? pickCloseupLayout(vp.w, vp.h, geometry, HUD_BAND) : null
-  const sceneMode = layout !== null && layout.mode === 'cover'
-
-  const goTo = useCallback(
-    (i: number) => {
-      const next = Math.min(Math.max(i, 0), Math.max(total - 1, 0))
-      setOpen(next)
-      const award = awards[next]
-      if (award) setMessage(t('frames.announce', { current: next + 1, total, title: award.title }))
-    },
+  const announce = useCallback(
+    (i: number) => (awards[i] ? t('frames.announce', { current: i + 1, total, title: awards[i].title }) : null),
     [t, total, awards],
   )
-  const step = useCallback(
-    (dir: 1 | -1) => {
-      const next = stepAward(open, dir, total)
-      if (next !== open) goTo(next)
-    },
-    [open, total, goTo],
-  )
+  const { index: open, goTo, step, message } = useListNav(total, announce)
 
-  if (atlasState.status === 'loading') {
-    return (
-      <div className="panel shelf-loading" role="status">
-        <h2 id={titleId}>{t('frames.title')}</h2>
-        <p>{t('panel.loading')}</p>
-      </div>
-    )
-  }
+  if (loading) return <PanelLoading titleId={titleId} title={t('frames.title')} />
 
   const model: FramesModel = { atlas, night, dusk, awards, open, goTo, step, titleId, onClose }
 
   return (
     <>
-      {sceneMode && layout && atlas ? <FramesScene model={model} atlas={atlas} layout={layout} /> : <FramesText model={model} />}
-      <div className="visually-hidden" aria-live="polite">
-        {message}
-      </div>
+      {layout && atlas ? <FramesScene model={model} atlas={atlas} layout={layout} /> : <FramesText model={model} />}
+      <LiveMessage message={message} />
     </>
   )
 }

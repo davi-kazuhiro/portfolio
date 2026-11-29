@@ -1,15 +1,8 @@
-import type { CSSProperties, FocusEvent, ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { HotHandlers } from '@/ui/closeup/interaction'
 import type { ResumeLink } from './contact'
 import { RESUME_NOTE_ID } from './model'
-
-/** Handlers de hover/foco que o botão repassa (a cena troca o frame; o modo texto não usa). */
-export interface HotHandlers {
-  onMouseEnter?: () => void
-  onMouseLeave?: () => void
-  onFocus?: (e: FocusEvent<HTMLElement>) => void
-  onBlur?: () => void
-}
 
 /**
  * Botão de currículo: com PDF, `<a download>`; sem PDF, `<button aria-disabled>` que não faz nada,
@@ -26,6 +19,7 @@ export function ResumeButton({
   className: string
   style?: CSSProperties
   children: ReactNode
+  /** Hover/foco que a cena usa para acender o anel; o modo texto não passa. */
   hot?: HotHandlers
 }) {
   const { t } = useTranslation()

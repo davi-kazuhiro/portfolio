@@ -14,12 +14,7 @@ export function DoorHint() {
 
   if (!anchor) return null
   return (
-    <div
-      ref={ref}
-      className="tooltip door-hint"
-      aria-hidden="true"
-      style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}
-    >
+    <div ref={ref} className="tooltip door-hint" aria-hidden="true" style={pos ?? { visibility: 'hidden' }}>
       {text}
     </div>
   )

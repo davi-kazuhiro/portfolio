@@ -68,6 +68,7 @@ describe('dica do objeto', () => {
 
 // ---------- Contraste do anel de foco (WCAG 1.4.11 / 2.4.11) ----------
 const css = readFileSync('src/app/global.css', 'utf8')
+const computerPanel = readFileSync('src/ui/panels/ComputerPanel.tsx', 'utf8')
 const vars = new Map<string, string>()
 for (const m of css.matchAll(/--([\w-]+):\s*([^;]+);/g)) if (!vars.has(m[1])) vars.set(m[1], m[2].trim())
 const resolve = (v: string): string => {
@@ -92,12 +93,11 @@ describe('anel de foco em dois tons (botão Fechar e X do computador)', () => {
   const dark = resolve('var(--focus-dark)')
   const buttonBorder = resolve('var(--border)')
 
-  it('as duas regras usam o anel claro (contorno) + escuro (sombra de 6 px)', () => {
-    for (const sel of ['.pixel-btn:focus-visible', '.retro-window__close:focus-visible']) {
-      const rule = new RegExp(`${sel.replace(/[.:]/g, (c) => `\\${c}`)} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
-      expect(rule, sel).toMatch(/outline: 3px solid var\(--focus-light\)/)
-      expect(rule, sel).toMatch(/0 0 0 6px var\(--focus-dark\)/)
-    }
+  it('o .pixel-btn usa o anel claro (contorno) + escuro (sombra de 6 px), e o X do computador é um .pixel-btn', () => {
+    const rule = /\.pixel-btn:focus-visible \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(rule).toMatch(/outline: 3px solid var\(--focus-light\)/)
+    expect(rule).toMatch(/0 0 0 6px var\(--focus-dark\)/)
+    expect(computerPanel).toMatch(/className="pixel-btn retro-window__close"/)
   })
   it('o anel claro tem ≥ 3:1 contra os dois vizinhos (borda do botão e anel escuro)', () => {
     expect(contrast(light, buttonBorder)).toBeGreaterThanOrEqual(3)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parsePeriod, periodAt, pickTag, type Period } from '@/game/systems/period'
-import { isNightAt, nextPeriod, parsePeriodParam, periodAt as uiPeriodAt } from '@/ui/closeup/period'
+import { nextPeriod, parsePeriodParam, periodAt as uiPeriodAt } from '@/ui/closeup/period'
 import { useGameStore } from '@/store/useGameStore'
 
 const at = (h: number, m = 0) => new Date(2026, 10, 1, h, m)
@@ -75,12 +75,6 @@ describe('ui/closeup/period', () => {
       const d = at(Math.floor(min / 60), min % 60)
       expect(uiPeriodAt(d)).toBe(periodAt(d))
     }
-  })
-  it('isNightAt: só a noite (entardecer usa a arte de dia)', () => {
-    expect(isNightAt(at(12))).toBe(false)
-    expect(isNightAt(at(18))).toBe(false)
-    expect(isNightAt(at(19))).toBe(true)
-    expect(isNightAt(at(3))).toBe(true)
   })
   it('parsePeriodParam lê ?period= da query string', () => {
     expect(parsePeriodParam('?period=night')).toBe('night')

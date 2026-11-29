@@ -1,15 +1,13 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CuedSprite } from '@/ui/closeup/CueRing'
-import { composeDeskItem, type DeskArrowDir, type DeskItemAtlas, type FloatSpec } from '@/ui/closeup/deskItemAtlas'
+import { composeDeskItem, type DeskItemAtlas, type FloatSpec } from '@/ui/closeup/deskItemAtlas'
+import { onArrowKeys, useHot, useSwipe } from '@/ui/closeup/interaction'
 import { unionRect, type CloseupLayout } from '@/ui/closeup/layout'
-import { place } from '@/ui/closeup/spriteStyle'
-import { useSwipe } from '@/ui/closeup/useSwipe'
-import { sceneFontSize } from '../bookshelf/skills'
+import { DIRS, dirStep, type Dir } from '@/ui/closeup/nav'
+import { place, sceneViewStyle, type CssVars } from '@/ui/closeup/spriteStyle'
+import { SceneHeader } from '../chrome'
 import { captionLines, type DeskItemModel } from './model'
-import { IconButton } from '@/ui/hud/PixelIcon'
-
-type CssVars = CSSProperties & Record<`--${string}`, string>
 
 /** Variáveis do wrapper que flutua; fase vira `animation-delay` negativo. */
 const floatStyle = (f: FloatSpec): CssVars => ({
@@ -23,17 +21,16 @@ const floatStyle = (f: FloatSpec): CssVars => ({
 // Ordem de Tab: Fechar → palco → seta anterior → seta próxima.
 export function DeskItemScene({ model, atlas, layout }: { model: DeskItemModel; atlas: DeskItemAtlas; layout: CloseupLayout }) {
   const { t } = useTranslation()
-  const [hoverArrow, setHoverArrow] = useState<DeskArrowDir | null>(null)
-  const [focusArrow, setFocusArrow] = useState<DeskArrowDir | null>(null)
+  const arrowsHot = useHot<Dir>()
   const stageRef = useRef<HTMLDivElement>(null)
 
   const { entries, open, ns } = model
   const total = entries.length
   const cur = entries[open] ?? null
   const s = layout.scale
-  const origin = { x: layout.crop.x, y: layout.crop.y }
+  const origin = layout.crop
 
-  const layers = composeDeskItem(atlas, { open: cur?.id ?? null, night: model.night, dusk: model.dusk, count: total, hotArrow: hoverArrow ?? focusArrow })
+  const layers = composeDeskItem(atlas, { open: cur?.id ?? null, night: model.night, dusk: model.dusk, count: total, hotArrow: arrowsHot.hot })
 
   // Foco inicial no palco (←/→ já trocam o item).
   useEffect(() => {
@@ -41,22 +38,6 @@ export function DeskItemScene({ model, atlas, layout }: { model: DeskItemModel; 
   }, [])
 
   const swipe = useSwipe(model.step)
-
-  const viewStyle: CssVars = {
-    ...place(layout.crop, s, origin),
-    left: layout.view.x,
-    top: layout.view.y,
-    fontSize: sceneFontSize(s),
-    '--px': `${s}px`,
-  }
-
-  const onStageKey = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault()
-      model.step(e.key === 'ArrowLeft' ? -1 : 1)
-    }
-  }
-
   const lines = cur ? captionLines(cur, model.lines) : []
   const itemRect = cur ? atlas.items.rects[cur.id] : undefined
   const stageRect = itemRect ? unionRect(atlas.stage.front, itemRect) : atlas.stage.front
@@ -65,12 +46,8 @@ export function DeskItemScene({ model, atlas, layout }: { model: DeskItemModel; 
 
   return (
     <div className="desk-item">
-      {/* Título visível da visão de perto (A2): sem fundo, no topo, centralizado. */}
-      <h2 id={model.titleId} className="closeup-title">
-        {t(`titles.${ns}`)}
-      </h2>
-      <IconButton icon="close" className="shelf__close" onClick={model.onClose} label={t('hud.close')} tip={t('hud.closeTip')} tipAlign="left" />
-      <div className="desk-item__view" style={viewStyle} {...swipe}>
+      <SceneHeader model={model} title={t(`titles.${ns}`)} />
+      <div className="desk-item__view" style={sceneViewStyle(layout)} {...swipe}>
         {layers.map((l) => {
           const sprite = (
             <CuedSprite
@@ -103,7 +80,7 @@ export function DeskItemScene({ model, atlas, layout }: { model: DeskItemModel; 
           aria-describedby={cur && cur.details.length > 0 ? detailsId : undefined}
           tabIndex={0}
           style={place(stageRect, s, origin)}
-          onKeyDown={onStageKey}
+          onKeyDown={onArrowKeys(model.step)}
         />
         {cur && cur.details.length > 0 && (
           <p id={detailsId} className="visually-hidden">
@@ -124,18 +101,15 @@ export function DeskItemScene({ model, atlas, layout }: { model: DeskItemModel; 
         </div>
 
         {total > 1 &&
-          (['prev', 'next'] as const).map((dir) => (
+          DIRS.map((dir) => (
             <button
               key={dir}
               type="button"
               className="shelf__arrow"
               style={place(atlas.arrows[dir].hit, s, origin)}
               aria-label={t(`${ns}.${dir}`)}
-              onClick={() => model.step(dir === 'prev' ? -1 : 1)}
-              onMouseEnter={() => setHoverArrow(dir)}
-              onMouseLeave={() => setHoverArrow((a) => (a === dir ? null : a))}
-              onFocus={() => setFocusArrow(dir)}
-              onBlur={() => setFocusArrow((a) => (a === dir ? null : a))}
+              onClick={() => model.step(dirStep(dir))}
+              {...arrowsHot.bind(dir)}
             />
           ))}
       </div>
