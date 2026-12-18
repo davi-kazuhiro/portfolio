@@ -246,6 +246,8 @@ function buildRoom() {
     meta: {
       tile: anchorTile('computer'), mount: 'surface', surfaceOf: 'computer', depthOffset: 0.01,
       hit: 'alpha', minHit: [24, 24], focus: [MARGIN, MARGIN, jRect.w - 2 * MARGIN, jRect.h - 2 * MARGIN],
+      // Caderno claro em todos os períodos (2026-12-17): fora do tint, mas continua interagível.
+      noTint: true,
     },
   })
   results['light-journal'] = writeSprite({

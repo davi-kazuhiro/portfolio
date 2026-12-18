@@ -32,7 +32,8 @@
 - **Profundidade:** a do `computer` + 0,01 (`depthOffset`): acima da mesa, abaixo da cadeira e do gabinete. Sem `footprint`.
 - `mount: "surface"` + `surfaceOf: "computer"` são valores novos (o `Mount` de `spriteMeta.ts` hoje só conhece `floor` e `wall-*`).
 - Nenhum pixel em comum com a luminária (o build confere).
-- **Noite:** o caderno fica sob o tint, como os móveis; a camada `light-journal` (acima do tint) traz os pixels do caderno e da caneta que caem na poça da luminária (círculo r 10 u em (3, 26) no tampo), nas cores de dia, já recortada pela cadeira e pelo gabinete.
+- **Sem tint (2026-12-17):** `journal.json` tem `"noTint": true`: o caderno fica nas cores de dia em todos os períodos (pedido do Davi). Com isso a `light-journal` abaixo ficou redundante (mesmas cores), mas segue no build.
+- **Noite (original):** o caderno fica sob o tint, como os móveis; a camada `light-journal` (acima do tint) traz os pixels do caderno e da caneta que caem na poça da luminária (círculo r 10 u em (3, 26) no tampo), nas cores de dia, já recortada pela cadeira e pelo gabinete.
 - **`light-computer` regerado:** a poça agora é recortada pelo caderno (senão pintaria a mesa por cima dele). Mesmo tamanho, âncora e frames.
 
 ### Visão de perto: ilustração (320×180 + sangria 80/64, âncora (0, 0), escala inteira)

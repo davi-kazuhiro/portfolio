@@ -14,6 +14,9 @@ describe('readQuartoPixel: objeto sobre móvel', () => {
     expect(meta.depthOffset).toBe(0.01)
     expect(meta.minHit).toEqual([24, 24])
     expect(meta.focus).toEqual({ x: 2, y: 2, width: 56, height: 32 })
+    // Claro em todos os períodos (fora do tint), mas não é luz: continua interagível.
+    expect(meta.noTint).toBe(true)
+    expect(meta.light).toBe(false)
   })
 
   it('ignora mount desconhecido e depthOffset que não é número', () => {

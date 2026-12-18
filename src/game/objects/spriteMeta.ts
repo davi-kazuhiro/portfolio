@@ -27,6 +27,9 @@ export interface QuartoPixelMeta {
   layerOf?: string
   // Fonte de luz: fica fora do tint de entardecer/noite.
   light: boolean
+  // Fora do tint como uma luz, mas continua sendo um objeto normal (interagível). Ex.: `journal`,
+  // que fica claro em todos os períodos.
+  noTint: boolean
   // Camada que acompanha o frame da animação do principal (ex.: `light-computer`).
   syncFramesWith?: string
   // Máscara de clique/hover (nunca desenhada) do interagível com esta chave: substitui a silhueta
@@ -85,6 +88,7 @@ export function readQuartoPixel(texture: Phaser.Textures.Texture): QuartoPixelMe
     focus: parseFocusRect(raw.focus),
     layerOf: typeof raw.layerOf === 'string' ? raw.layerOf : undefined,
     light: raw.light === true,
+    noTint: raw.noTint === true,
     syncFramesWith: typeof raw.syncFramesWith === 'string' ? raw.syncFramesWith : undefined,
     hitMaskOf: typeof raw.hitMaskOf === 'string' ? raw.hitMaskOf : undefined,
   }

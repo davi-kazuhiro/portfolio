@@ -115,6 +115,8 @@ const POOL = { x: 3, y: 26, r: 10 }
 /**
  * Luz do caderno à noite (camada `light-journal`, acima do tint): os pixels do próprio caderno (cores de dia)
  * que caem na poça da luminária. No jogo, o `light-computer` passa a ser recortado pelo caderno.
+ * Desde 2026-12-17 o próprio `journal` tem `noTint` (fica claro em todos os períodos), então esta camada é
+ * redundante; fica para não mexer no recorte do `light-computer`.
  */
 export function renderLightJournal(journal) {
   const px = new Uint8Array(RW * RH * 4)
