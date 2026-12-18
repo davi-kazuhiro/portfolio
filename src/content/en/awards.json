@@ -1,5 +1,14 @@
 [
   {
+    "id": "aws-cloud-practitioner-essentials",
+    "title": "AWS Cloud Practitioner Essentials",
+    "issuer": "AWS Training & Certification",
+    "date": "2026-12-17",
+    "dateLabel": "Dec 17, 2026",
+    "description": "Completion certificate for the AWS cloud fundamentals course.",
+    "file": "/certificates/aws-cloud-practitioner-essentials.pdf"
+  },
+  {
     "id": "maratona-sbc-2026",
     "title": "SBC Programming Marathon 2026",
     "issuer": "ICPC",

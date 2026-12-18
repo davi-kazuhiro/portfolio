@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Award } from '@/content'
 import type { FramesAtlas } from '@/ui/closeup/framesAtlas'
@@ -40,15 +40,50 @@ export function CertificateText({
           <span>{award.description}</span>
         </p>
       )}
-      <p className="cert__field" style={place(r.issuer, s, origin)}>
-        <span className="visually-hidden">{t('frames.issuer')}: </span>
+      <FitField style={place(r.issuer, s, origin)} label={t('frames.issuer')}>
         {award.issuer}
-      </p>
-      <p className="cert__field" style={place(r.date, s, origin)}>
-        <span className="visually-hidden">{t('frames.date')}: </span>
+      </FitField>
+      <FitField style={place(r.date, s, origin)} label={t('frames.date')}>
         <time dateTime={award.date}>{award.dateLabel}</time>
-      </p>
+      </FitField>
     </>
+  )
+}
+
+// Menor fração da fonte que o ajuste aceita: abaixo disso o texto sai do rect em vez de ficar ilegível.
+const MIN_FIT = 0.5
+
+/**
+ * Campo de uma linha sobre a linha de assinatura. Se o texto não cabe (ex.: "AWS Training &
+ * Certification"), a fonte diminui na proporção exata (`--fit`) até caber.
+ */
+function FitField({ style, label, children }: { style: CSSProperties; label: string; children: ReactNode }) {
+  const fieldRef = useRef<HTMLParagraphElement>(null)
+  const textRef = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => {
+    let live = true
+    const fit = () => {
+      const field = fieldRef.current
+      const text = textRef.current
+      if (!live || !field || !text) return
+      field.style.removeProperty('--fit')
+      const ratio = field.clientWidth / text.offsetWidth
+      if (ratio < 1) field.style.setProperty('--fit', String(Math.max(ratio, MIN_FIT)))
+    }
+    fit()
+    // A largura muda quando a VT323 termina de carregar: mede de novo.
+    void document.fonts?.ready.then(fit)
+    return () => {
+      live = false
+    }
+  })
+
+  return (
+    <p ref={fieldRef} className="cert__field" style={style}>
+      <span className="visually-hidden">{label}: </span>
+      <span ref={textRef}>{children}</span>
+    </p>
   )
 }
 

@@ -704,7 +704,8 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .cert__desc > span { -webkit-line-clamp: 3; line-clamp: 3; }
 .cert__field {
   display: flex; align-items: flex-end; justify-content: center; white-space: nowrap; text-overflow: ellipsis;
-  font-size: calc(var(--px) * 7); line-height: 1; color: var(--ink-title, #2f2c3a);
+  /* --fit: redução calculada em FitField quando o texto não cabe na linha (1 = tamanho da spec). */
+  font-size: calc(var(--px) * 7 * var(--fit, 1)); line-height: 1; color: var(--ink-title, #2f2c3a);
 }
 /* Modo texto: título até 2 linhas (a cena usa .cert__*). */
 .award { display: flex; flex-direction: column; gap: 0.25em; min-width: 0; height: 100%; }
