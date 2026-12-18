@@ -9,7 +9,8 @@ export const PERIOD_FADE = 600
 
 interface Entry {
   sprite: Phaser.GameObjects.Sprite
-  // Fora do tint: fontes de luz (`meta.quartoPixel.light`), como a janela pré-tingida e as luzes.
+  // Fora do tint: fontes de luz (`meta.quartoPixel.light`), como a janela pré-tingida e as luzes, e
+  // objetos com `noTint` (o caderno, claro em todos os períodos).
   light: boolean
   // Principal cujo frame esta camada acompanha (`syncFramesWith`).
   syncWith?: Phaser.GameObjects.Sprite
@@ -53,7 +54,7 @@ export class DayNight {
     const texture = this.scene.textures.get(key)
     const sprite = this.scene.add.sprite(x, y, key, frameNames(texture)[0]).setDepth(depth)
     const meta = readQuartoPixel(texture)
-    const entry: Entry = { sprite, light: meta.light, syncWith, frames: [] }
+    const entry: Entry = { sprite, light: meta.light || meta.noTint, syncWith, frames: [] }
     if (syncWith) {
       syncWith.on(Phaser.Animations.Events.ANIMATION_UPDATE, (_a: unknown, frame: Phaser.Animations.AnimationFrame) =>
         this.syncFrame(entry, frame.index - 1),
